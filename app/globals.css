@@ -5,16 +5,37 @@
 :root {
   --primary-navy: #071B2B;
   --secondary-navy: #102B3D;
+  --navy-deep: #040e17;
+  --navy-border: #183B54;
+  --primary-navy-rgb: 7 27 43;
+  --secondary-navy-rgb: 16 43 61;
+  --navy-deep-rgb: 4 14 23;
+  --navy-border-rgb: 24 59 84;
   --emerald-brand: #008F5A;
   --emerald-hover: #007A4D;
   --deep-green: #006B45;
   --emerald-light: #E8F5F0;
   --accent-color: #059669;
   --soft-background: #F5F7F6;
+  --surface-color: #FFFFFF;
+  --surface-tint: #FAFCFB;
   --text-primary: #14202A;
   --text-secondary: #66717A;
   --border-color: #E4E9E7;
   --bg-page: #FFFFFF;
+  --nj-font-heading: "Playfair Display", Georgia, Cambria, "Times New Roman", Times, serif;
+  --nj-font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --nj-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-playfair: var(--nj-font-heading);
+  --font-inter: var(--nj-font-body);
+  --font-mono: var(--nj-font-mono);
+  --nj-font-scale: 1;
+  --nj-heading-weight: 700;
+  --nj-heading-style: normal;
+  --nj-heading-line-height: 1.22;
+  --nj-body-line-height: 1.6;
+  --nj-heading-letter-spacing: -0.01em;
+  --nj-body-letter-spacing: 0em;
 }
 
 /* ==========================================================================
@@ -60,9 +81,50 @@
   background-color: var(--primary-navy, #071B2B) !important;
 }
 
+.bg-navy-950 {
+  background-color: var(--navy-deep, #040e17) !important;
+}
+
+.bg-navy-950\/90 {
+  background-color: rgb(var(--navy-deep-rgb, 4 14 23) / 0.9) !important;
+}
+
+.bg-navy-950\/80 {
+  background-color: rgb(var(--navy-deep-rgb, 4 14 23) / 0.8) !important;
+}
+
+.bg-navy-800 {
+  background-color: var(--secondary-navy, #102B3D) !important;
+}
+
 .border-navy-800,
 [class*="border-[#102B3D]"] {
   border-color: var(--secondary-navy, #102B3D) !important;
+}
+
+.border-navy-700 {
+  border-color: var(--navy-border, #183B54) !important;
+}
+
+.bg-softBg {
+  background-color: var(--soft-background, #F5F7F6) !important;
+}
+
+body[data-route-scope="storefront"] {
+  background-color: var(--bg-page, #FFFFFF) !important;
+}
+
+[data-route-scope="storefront"] .bg-white {
+  background-color: var(--surface-color, #FFFFFF);
+}
+
+[data-route-scope="storefront"] .bg-surface {
+  background-color: var(--surface-color, #FFFFFF);
+}
+
+/* Global dynamic typography root scaling */
+html {
+  font-size: calc(16px * var(--nj-font-scale, 1));
 }
 
 /* Prevent horizontal scroll blowout across all screens (320px to 1920px) */
@@ -74,8 +136,10 @@ body {
   margin: 0;
   padding: 0;
   color: var(--text-primary);
-  background-color: #FFFFFF;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background-color: var(--bg-page, #FFFFFF);
+  font-family: var(--nj-font-body, "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
+  line-height: var(--nj-body-line-height, 1.6);
+  letter-spacing: var(--nj-body-letter-spacing, 0em);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -87,7 +151,18 @@ body {
 }
 
 h1, h2, h3, h4, .font-serif {
-  font-family: Georgia, Cambria, "Times New Roman", Times, serif;
+  font-family: var(--nj-font-heading, "Playfair Display", Georgia, Cambria, "Times New Roman", Times, serif);
+}
+
+h1, h2, h3, h4 {
+  font-weight: var(--nj-heading-weight, 700) !important;
+  font-style: var(--nj-heading-style, normal) !important;
+  line-height: var(--nj-heading-line-height, 1.22);
+  letter-spacing: var(--nj-heading-letter-spacing, -0.01em);
+}
+
+code, pre, kbd, samp, .font-mono {
+  font-family: var(--nj-font-mono, "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
 }
 
 /* Custom minimal scrollbar */

@@ -121,6 +121,7 @@ function SearchContent() {
                     <img
                       src={art.featuredImage}
                       alt={art.title}
+                      referrerPolicy="no-referrer"
                       className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                     />
                   </div>

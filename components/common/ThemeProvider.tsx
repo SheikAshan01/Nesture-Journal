@@ -1,47 +1,73 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { DEFAULT_THEME } from '@/lib/theme';
+import { usePathname } from 'next/navigation';
+import {
+  DEFAULT_THEME,
+  GOOGLE_FONTS_STYLESHEET_URL,
+  ThemeConfig,
+  normalizeTheme,
+  resolveSurfaceThemeVars,
+  resolveTypographyCSSVars,
+} from '@/lib/theme';
 
-export function applyThemeToDOM(t: typeof DEFAULT_THEME) {
+export function applyThemeToDOM(t: Partial<ThemeConfig>) {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
+  const normalized = normalizeTheme(t);
 
-  const primary = t.primaryColor || '#008F5A';
-  const secondary = t.secondaryColor || '#006B45';
-  const navy = t.navyColor || '#071B2B';
-  const accent = t.accentColor || '#059669';
+  // Ensure Google Fonts stylesheet is present for live preview / client-only renders
+  if (document.head && !document.getElementById('nj-google-fonts')) {
+    const link = document.createElement('link');
+    link.id = 'nj-google-fonts';
+    link.rel = 'stylesheet';
+    link.href = GOOGLE_FONTS_STYLESHEET_URL;
+    document.head.appendChild(link);
+  }
 
-  root.style.setProperty('--emerald-brand', primary);
-  root.style.setProperty('--emerald-hover', secondary);
-  root.style.setProperty('--deep-green', secondary);
-  root.style.setProperty('--primary-navy', navy);
-  root.style.setProperty('--secondary-navy', navy);
-  root.style.setProperty('--accent-color', accent);
-  root.style.setProperty('--card-radius', t.borderRadius || '14px');
-  root.style.setProperty('--hero-height', t.heroHeight || '460px');
-  root.style.setProperty('--side-card-height', t.sideCardHeight || '85px');
-  root.style.setProperty('--insights-img-height', t.insightsCardImageHeight || '180px');
-  root.style.setProperty('--market-widget-height', t.marketWidgetHeight || '404px');
+  // Apply brand, surface, background, and derived navy CSS variables
+  const surfaceVars = resolveSurfaceThemeVars(normalized);
+  Object.entries(surfaceVars).forEach(([varName, value]) => {
+    root.style.setProperty(varName, value);
+  });
 
-  if (t.categoryColors) {
-    Object.entries(t.categoryColors).forEach(([cat, col]) => {
+  root.style.setProperty('--card-radius', normalized.borderRadius || '14px');
+  root.style.setProperty('--hero-height', normalized.heroHeight || '460px');
+  root.style.setProperty('--side-card-height', normalized.sideCardHeight || '85px');
+  root.style.setProperty('--insights-img-height', normalized.insightsCardImageHeight || '180px');
+  root.style.setProperty('--market-widget-height', normalized.marketWidgetHeight || '404px');
+
+  // Apply global typography CSS variables
+  const typographyVars = resolveTypographyCSSVars(normalized);
+  Object.entries(typographyVars).forEach(([varName, value]) => {
+    root.style.setProperty(varName, value);
+  });
+
+  if (normalized.categoryColors) {
+    Object.entries(normalized.categoryColors).forEach(([cat, col]) => {
       root.style.setProperty(`--cat-${cat.toLowerCase()}`, col as string);
     });
   }
 
-  if (t.backgroundColor) {
-    root.style.setProperty('--bg-page', t.backgroundColor);
-    if (document.body) {
-      document.body.style.backgroundColor = t.backgroundColor;
+  const isAdmin =
+    typeof window !== 'undefined' && window.location.pathname.startsWith('/admin');
+  const scope = isAdmin ? 'admin' : 'storefront';
+  root.dataset.routeScope = scope;
+
+  if (document.body) {
+    document.body.dataset.routeScope = scope;
+    if (scope === 'storefront') {
+      document.body.style.backgroundColor = normalized.backgroundColor;
+    } else {
+      document.body.style.removeProperty('background-color');
     }
   }
 }
 
 interface ThemeContextType {
-  theme: typeof DEFAULT_THEME;
+  theme: ThemeConfig;
   loading: boolean;
-  updateThemeLocally: (t: typeof DEFAULT_THEME) => void;
+  updateThemeLocally: (t: ThemeConfig) => void;
 }
 
 const ThemeContext = createContext<ThemeContextType>({
@@ -59,37 +85,56 @@ export default function ThemeProvider({
   initialTheme,
 }: {
   children: React.ReactNode;
-  initialTheme?: typeof DEFAULT_THEME;
+  initialTheme?: ThemeConfig;
 }) {
-  const [theme, setTheme] = useState<typeof DEFAULT_THEME>(() => {
+  const pathname = usePathname();
+  const [theme, setTheme] = useState<ThemeConfig>(() => {
     if (initialTheme) {
+      const normalized = normalizeTheme(initialTheme);
       if (typeof window !== 'undefined') {
-        applyThemeToDOM(initialTheme);
+        applyThemeToDOM(normalized);
       }
-      return initialTheme;
+      return normalized;
     }
     if (typeof window !== 'undefined') {
       try {
         const cached = localStorage.getItem('nesture_theme');
         if (cached) {
-          const parsed = JSON.parse(cached);
+          const parsed = normalizeTheme(JSON.parse(cached));
           applyThemeToDOM(parsed);
-          return { ...DEFAULT_THEME, ...parsed };
+          return parsed;
         }
       } catch {}
     }
     return DEFAULT_THEME;
   });
 
-  const [loading, setLoading] = useState(false);
+  const [loading] = useState(false);
 
-  const updateThemeLocally = useCallback((newTheme: typeof DEFAULT_THEME) => {
-    setTheme(newTheme);
-    applyThemeToDOM(newTheme);
+  const updateThemeLocally = useCallback((newTheme: ThemeConfig) => {
+    const normalized = normalizeTheme(newTheme);
+    setTheme(normalized);
+    applyThemeToDOM(normalized);
     try {
-      localStorage.setItem('nesture_theme', JSON.stringify(newTheme));
+      localStorage.setItem('nesture_theme', JSON.stringify(normalized));
     } catch {}
   }, []);
+
+  // Keep routeScope synced on client-side navigation between storefront and admin
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const isAdminRoute = pathname?.startsWith('/admin') ?? false;
+    const scope = isAdminRoute ? 'admin' : 'storefront';
+    document.documentElement.dataset.routeScope = scope;
+    if (document.body) {
+      document.body.dataset.routeScope = scope;
+      if (scope === 'storefront') {
+        document.body.style.backgroundColor = theme.backgroundColor;
+      } else {
+        document.body.style.removeProperty('background-color');
+      }
+    }
+  }, [pathname, theme.backgroundColor]);
 
   useEffect(() => {
     // 1. Fetch live theme from database API with no-store cache
@@ -97,10 +142,11 @@ export default function ThemeProvider({
       .then((res) => res.json())
       .then((data) => {
         if (data?.theme) {
-          setTheme(data.theme);
-          applyThemeToDOM(data.theme);
+          const normalized = normalizeTheme(data.theme);
+          setTheme(normalized);
+          applyThemeToDOM(normalized);
           try {
-            localStorage.setItem('nesture_theme', JSON.stringify(data.theme));
+            localStorage.setItem('nesture_theme', JSON.stringify(normalized));
           } catch {}
         }
       })
@@ -111,7 +157,7 @@ export default function ThemeProvider({
       try {
         const raw = e?.detail || localStorage.getItem('nesture_theme');
         if (raw) {
-          const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+          const parsed = normalizeTheme(typeof raw === 'string' ? JSON.parse(raw) : raw);
           setTheme(parsed);
           applyThemeToDOM(parsed);
         }
@@ -127,9 +173,12 @@ export default function ThemeProvider({
       bc = new BroadcastChannel('nesture_theme_channel');
       bc.onmessage = (event) => {
         const nextTheme = event.data?.theme || event.data;
-        if (nextTheme && typeof nextTheme === 'object' && nextTheme.primaryColor) {
-          setTheme((prev) => ({ ...prev, ...nextTheme }));
-          applyThemeToDOM(nextTheme);
+        if (nextTheme && typeof nextTheme === 'object' && (nextTheme.primaryColor || nextTheme.backgroundColor || nextTheme.navyColor)) {
+          setTheme((prev) => {
+            const merged = normalizeTheme({ ...prev, ...nextTheme });
+            applyThemeToDOM(merged);
+            return merged;
+          });
         }
       };
     } catch {}

@@ -6,11 +6,11 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const q = searchParams.get('q')?.trim() || '';
-    const category = searchParams.get('category');
-    const tag = searchParams.get('tag');
-    const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10));
-    const limit = Math.min(20, Math.max(1, parseInt(searchParams.get('limit') || '10', 10)));
+    const q = (searchParams.get('q')?.trim() || '').slice(0, 200);
+    const category = searchParams.get('category')?.trim().slice(0, 100);
+    const tag = searchParams.get('tag')?.trim().slice(0, 100);
+    const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1);
+    const limit = Math.min(20, Math.max(1, parseInt(searchParams.get('limit') || '10', 10) || 10));
     const skip = (page - 1) * limit;
 
     const where: any = {

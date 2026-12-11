@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import {
   extractKeywords,
   recommendCategory,
@@ -7,11 +8,28 @@ import {
   isDuplicateTitle,
 } from '@/lib/content-engine/rule-engine';
 import prisma from '@/lib/db';
+import { requireApiAuth, safeServerError } from '@/lib/security/api-helpers';
+
+const AnalyzeSchema = z.object({
+  title: z.string().max(400).optional().default(''),
+  shortDescription: z.string().max(1500).optional().default(''),
+  content: z.string().max(100000).optional().default(''),
+  featuredImage: z.string().max(2048).nullable().optional(),
+  imageAlt: z.string().max(400).nullable().optional(),
+});
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { title = '', shortDescription = '', content = '', featuredImage, imageAlt } = body;
+    const auth = await requireApiAuth({ permission: ['article:create', 'article:edit'] });
+    if (auth.errorResponse) return auth.errorResponse;
+
+    const body = await req.json().catch(() => null);
+    const parsed = AnalyzeSchema.safeParse(body || {});
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Invalid content analysis payload' }, { status: 400 });
+    }
+
+    const { title, shortDescription, content, featuredImage, imageAlt } = parsed.data;
 
     const keywords = extractKeywords(`${title} ${content}`, 8);
     const categoryRec = recommendCategory(title, content);
@@ -20,11 +38,12 @@ export async function POST(req: NextRequest) {
       title,
       shortDescription,
       content,
-      featuredImage,
-      imageAlt,
+      featuredImage: featuredImage || undefined,
+      imageAlt: imageAlt || undefined,
     });
 
     const existingArticles = await prisma.article.findMany({
+      where: { isDeleted: false },
       select: { title: true },
       take: 100,
     });
@@ -40,8 +59,8 @@ export async function POST(req: NextRequest) {
         duplicateWarning: dupCheck.isDuplicate ? dupCheck : null,
       },
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Content analysis error:', error);
-    return NextResponse.json({ error: 'Content analysis failed' }, { status: 500 });
+    return safeServerError('Content analysis failed');
   }
 }

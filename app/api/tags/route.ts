@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import prisma from '@/lib/db';
-import { getCurrentUser } from '@/lib/auth/session';
+import { requireApiAuth, safeServerError } from '@/lib/security/api-helpers';
+import { sanitizePlainText } from '@/lib/security/sanitize';
+
+const CreateTagSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+});
 
 export async function GET() {
   try {
@@ -11,25 +17,29 @@ export async function GET() {
       orderBy: { name: 'asc' },
     });
     return NextResponse.json({ tags });
-  } catch (error: any) {
-    return NextResponse.json({ error: 'Failed to fetch tags' }, { status: 500 });
+  } catch (error) {
+    console.error('Fetch tags error:', error);
+    return safeServerError('Failed to fetch tags');
   }
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const user = await getCurrentUser();
-    if (!user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const auth = await requireApiAuth({ permission: ['article:create', 'category:manage'] });
+    if (auth.errorResponse) return auth.errorResponse;
+
+    const body = await req.json().catch(() => null);
+    const parsed = CreateTagSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Valid tag name is required' }, { status: 400 });
     }
 
-    const body = await req.json();
-    const { name } = body;
-    if (!name) {
-      return NextResponse.json({ error: 'Tag name is required' }, { status: 400 });
-    }
-
+    const name = sanitizePlainText(parsed.data.name, 60);
     const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+    if (!slug) {
+      return NextResponse.json({ error: 'Invalid tag name' }, { status: 400 });
+    }
+
     const tag = await prisma.tag.upsert({
       where: { slug },
       update: { name },
@@ -37,7 +47,8 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json({ success: true, tag });
-  } catch (error: any) {
-    return NextResponse.json({ error: 'Failed to save tag' }, { status: 500 });
+  } catch (error) {
+    console.error('Save tag error:', error);
+    return safeServerError('Failed to save tag');
   }
 }

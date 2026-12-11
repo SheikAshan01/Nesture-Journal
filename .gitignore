@@ -13,6 +13,7 @@
 # Local Database & Cache
 /.pg_data
 /.cache
+/backups/
 
 # Production / Environment files
 .env
@@ -20,6 +21,10 @@
 .env.development.local
 .env.test.local
 .env.production.local
+services/ai_engine/.env
+services/ai_engine/.venv/
+**/__pycache__/
+**/.pytest_cache/
 ! .env.example
 
 # Debug & Execution Logs

@@ -1,0 +1,1223 @@
+{
+  "A_india_sources": {
+    "total": 109,
+    "enabled": 109,
+    "health_status_counts": {
+      "HEALTHY": 109
+    },
+    "missing_health_rows": 0,
+    "never_fetched_count": 21,
+    "fetched_count": 88,
+    "never_fetched_sample": [
+      {
+        "name": "Dainik Bhaskar Business",
+        "lang": "hi",
+        "stateCode": null,
+        "status": "HEALTHY"
+      },
+      {
+        "name": "Amar Ujala Breaking",
+        "lang": "hi",
+        "stateCode": null,
+        "status": "HEALTHY"
+      },
+      {
+        "name": "Oneindia Hindi",
+        "lang": "hi",
+        "stateCode": null,
+        "status": "HEALTHY"
+      },
+      {
+        "name": "BBC Hindi",
+        "lang": "hi",
+        "stateCode": null,
+        "status": "HEALTHY"
+      },
+      {
+        "name": "BBC Tamil",
+        "lang": "ta",
+        "stateCode": "IN-TN",
+        "status": "HEALTHY"
+      },
+      {
+        "name": "Oneindia Tamil",
+        "lang": "ta",
+        "stateCode": "IN-TN",
+        "status": "HEALTHY"
+      },
+      {
+        "name": "BBC Telugu",
+        "lang": "te",
+        "stateCode": "IN-TG",
+        "status": "HEALTHY"
+      },
+      {
+        "name": "Oneindia Telugu",
+        "lang": "te",
+        "stateCode": "IN-TG",
+        "status": "HEALTHY"
+      },
+      {
+        "name": "Oneindia Kannada",
+        "lang": "kn",
+        "stateCode": "IN-KA",
+        "status": "HEALTHY"
+      },
+      {
+        "name": "Oneindia Malayalam",
+        "lang": "ml",
+        "stateCode": "IN-KL",
+        "status": "HEALTHY"
+      },
+      {
+        "name": "BBC Marathi",
+        "lang": "mr",
+        "stateCode": "IN-MH",
+        "status": "HEALTHY"
+      },
+      {
+        "name": "BBC Gujarati",
+        "lang": "gu",
+        "stateCode": "IN-GJ",
+        "status": "HEALTHY"
+      },
+      {
+        "name": "BBC Bengali",
+        "lang": "bn",
+        "stateCode": "IN-WB",
+        "status": "HEALTHY"
+      },
+      {
+        "name": "BBC Punjabi",
+        "lang": "pa",
+        "stateCode": "IN-PB",
+        "status": "HEALTHY"
+      },
+      {
+        "name": "Amar Ujala Himachal",
+        "lang": "hi",
+        "stateCode": "IN-HP",
+        "status": "HEALTHY"
+      },
+      {
+        "name": "The Arunachal Times",
+        "lang": "en",
+        "stateCode": "IN-AR",
+        "status": "HEALTHY"
+      },
+      {
+        "name": "The neVibes Mizoram",
+        "lang": "en",
+        "stateCode": "IN-MZ",
+        "status": "HEALTHY"
+      },
+      {
+        "name": "The neVibes Tripura",
+        "lang": "en",
+        "stateCode": "IN-TR",
+        "status": "HEALTHY"
+      },
+      {
+        "name": "The neVibes Sikkim",
+        "lang": "en",
+        "stateCode": "IN-SK",
+        "status": "HEALTHY"
+      },
+      {
+        "name": "The neVibes Manipur",
+        "lang": "en",
+        "stateCode": "IN-MN",
+        "status": "HEALTHY"
+      },
+      {
+        "name": "Amar Ujala Chhattisgarh",
+        "lang": "hi",
+        "stateCode": "IN-CG",
+        "status": "HEALTHY"
+      }
+    ]
+  },
+  "BC_worldwide_sources": {
+    "total": 26,
+    "enabled": 25,
+    "robots_blocked": 1,
+    "lastSuccessAt_populated": 17,
+    "lastPolledAt_populated": 25,
+    "consecutiveFailures_gt_0": 8,
+    "rows": [
+      {
+        "name": "Straits Times Property",
+        "continent": "Asia",
+        "isEnabled": true,
+        "robotsAllowed": true,
+        "lastHttpStatus": 404,
+        "feedItemCount": 0,
+        "lastSuccessAt": null,
+        "lastFailureAt": "2026-11-28 21:36:28.327000",
+        "consecutiveFailures": 1,
+        "createdAt": "2026-11-28 10:21:59.481000"
+      },
+      {
+        "name": "Arabian Business",
+        "continent": "Middle East",
+        "isEnabled": true,
+        "robotsAllowed": true,
+        "lastHttpStatus": 403,
+        "feedItemCount": 0,
+        "lastSuccessAt": null,
+        "lastFailureAt": "2026-11-28 21:36:28.327000",
+        "consecutiveFailures": 1,
+        "createdAt": "2026-11-28 10:21:59.481000"
+      },
+      {
+        "name": "Khaleej Times Business",
+        "continent": "Middle East",
+        "isEnabled": true,
+        "robotsAllowed": true,
+        "lastHttpStatus": 200,
+        "feedItemCount": 0,
+        "lastSuccessAt": null,
+        "lastFailureAt": "2026-11-28 21:36:28.327000",
+        "consecutiveFailures": 1,
+        "createdAt": "2026-11-28 10:21:59.481000"
+      },
+      {
+        "name": "Reuters Business",
+        "continent": "Global",
+        "isEnabled": false,
+        "robotsAllowed": false,
+        "lastHttpStatus": null,
+        "feedItemCount": 0,
+        "lastSuccessAt": null,
+        "lastFailureAt": null,
+        "consecutiveFailures": 0,
+        "createdAt": "2026-11-28 10:21:59.481000"
+      },
+      {
+        "name": "Bloomberg Markets",
+        "continent": "Global",
+        "isEnabled": true,
+        "robotsAllowed": true,
+        "lastHttpStatus": 200,
+        "feedItemCount": 20,
+        "lastSuccessAt": "2026-11-28 21:36:28.327000",
+        "lastFailureAt": null,
+        "consecutiveFailures": 0,
+        "createdAt": "2026-11-28 10:21:59.481000"
+      },
+      {
+        "name": "Property Week UK",
+        "continent": "Europe",
+        "isEnabled": true,
+        "robotsAllowed": true,
+        "lastHttpStatus": 200,
+        "feedItemCount": 0,
+        "lastSuccessAt": null,
+        "lastFailureAt": "2026-11-28 21:36:28.327000",
+        "consecutiveFailures": 1,
+        "createdAt": "2026-11-28 10:21:59.481000"
+      },
+      {
+        "name": "National Association of Realtors",
+        "continent": "North America",
+        "isEnabled": true,
+        "robotsAllowed": true,
+        "lastHttpStatus": 404,
+        "feedItemCount": 0,
+        "lastSuccessAt": null,
+        "lastFailureAt": "2026-11-28 21:36:28.327000",
+        "consecutiveFailures": 1,
+        "createdAt": "2026-11-28 10:21:59.481000"
+      },
+      {
+        "name": "CNBC Real Estate",
+        "continent": "North America",
+        "isEnabled": true,
+        "robotsAllowed": true,
+        "lastHttpStatus": 200,
+        "feedItemCount": 30,
+        "lastSuccessAt": "2026-11-28 21:36:28.327000",
+        "lastFailureAt": null,
+        "consecutiveFailures": 0,
+        "createdAt": "2026-11-28 10:21:59.481000"
+      },
+      {
+        "name": "SCMP Property",
+        "continent": "Asia",
+        "isEnabled": true,
+        "robotsAllowed": true,
+        "lastHttpStatus": 200,
+        "feedItemCount": 18,
+        "lastSuccessAt": "2026-11-28 21:36:28.327000",
+        "lastFailureAt": null,
+        "consecutiveFailures": 0,
+        "createdAt": "2026-11-28 10:21:59.481000"
+      },
+      {
+        "name": "Domain Australia",
+        "continent": "Oceania",
+        "isEnabled": true,
+        "robotsAllowed": true,
+        "lastHttpStatus": 403,
+        "feedItemCount": 0,
+        "lastSuccessAt": null,
+        "lastFailureAt": "2026-11-28 21:36:28.327000",
+        "consecutiveFailures": 1,
+        "createdAt": "2026-11-28 10:21:59.481000"
+      },
+      {
+        "name": "Business Day SA Property",
+        "continent": "Africa",
+        "isEnabled": true,
+        "robotsAllowed": true,
+        "lastHttpStatus": 404,
+        "feedItemCount": 0,
+        "lastSuccessAt": null,
+        "lastFailureAt": "2026-11-28 21:36:28.327000",
+        "consecutiveFailures": 1,
+        "createdAt": "2026-11-28 10:21:59.481000"
+      },
+      {
+        "name": "Gulf News Property",
+        "continent": "Middle East",
+        "isEnabled": true,
+        "robotsAllowed": true,
+        "lastHttpStatus": 404,
+        "feedItemCount": 0,
+        "lastSuccessAt": null,
+        "lastFailureAt": "2026-11-28 21:36:28.327000",
+        "consecutiveFailures": 1,
+        "createdAt": "2026-11-28 10:21:59.481000"
+      },
+      {
+        "name": "FT Property",
+        "continent": "Europe",
+        "isEnabled": true,
+        "robotsAllowed": true,
+        "lastHttpStatus": 200,
+        "feedItemCount": 25,
+        "lastSuccessAt": "2026-11-28 21:36:28.327000",
+        "lastFailureAt": null,
+        "consecutiveFailures": 0,
+        "createdAt": "2026-11-28 10:21:59.481000"
+      },
+      {
+        "name": "MercoPress South America",
+        "continent": "South America",
+        "isEnabled": true,
+        "robotsAllowed": true,
+        "lastHttpStatus": 200,
+        "feedItemCount": 10,
+        "lastSuccessAt": "2026-11-28 21:36:28.327000",
+        "lastFailureAt": null,
+        "consecutiveFailures": 0,
+        "createdAt": "2026-11-28 21:36:28.240000"
+      },
+      {
+        "name": "Daily Maverick",
+        "continent": "Africa",
+        "isEnabled": true,
+        "robotsAllowed": true,
+        "lastHttpStatus": 200,
+        "feedItemCount": 51,
+        "lastSuccessAt": "2026-11-28 21:36:28.327000",
+        "lastFailureAt": null,
+        "consecutiveFailures": 0,
+        "createdAt": "2026-11-28 21:36:28.240000"
+      },
+      {
+        "name": "BBC Business",
+        "continent": "Europe",
+        "isEnabled": true,
+        "robotsAllowed": true,
+        "lastHttpStatus": 200,
+        "feedItemCount": 53,
+        "lastSuccessAt": "2026-11-28 21:36:28.327000",
+        "lastFailureAt": null,
+        "consecutiveFailures": 0,
+        "createdAt": "2026-11-28 21:36:28.240000"
+      },
+      {
+        "name": "The National UAE Business",
+        "continent": "Middle East",
+        "isEnabled": true,
+        "robotsAllowed": true,
+        "lastHttpStatus": 200,
+        "feedItemCount": 100,
+        "lastSuccessAt": "2026-11-28 21:36:28.327000",
+        "lastFailureAt": null,
+        "consecutiveFailures": 0,
+        "createdAt": "2026-11-28 21:36:28.240000"
+      },
+      {
+        "name": "DW Business",
+        "continent": "Europe",
+        "isEnabled": true,
+        "robotsAllowed": true,
+        "lastHttpStatus": 200,
+        "feedItemCount": 20,
+        "lastSuccessAt": "2026-11-28 21:36:28.327000",
+        "lastFailureAt": null,
+        "consecutiveFailures": 0,
+        "createdAt": "2026-11-28 21:36:28.240000"
+      },
+      {
+        "name": "PropertyWire",
+        "continent": "Europe",
+        "isEnabled": true,
+        "robotsAllowed": true,
+        "lastHttpStatus": 200,
+        "feedItemCount": 10,
+        "lastSuccessAt": "2026-11-28 21:36:28.327000",
+        "lastFailureAt": null,
+        "consecutiveFailures": 0,
+        "createdAt": "2026-11-28 21:36:28.240000"
+      },
+      {
+        "name": "European Property News",
+        "continent": "Europe",
+        "isEnabled": true,
+        "robotsAllowed": true,
+        "lastHttpStatus": 200,
+        "feedItemCount": 10,
+        "lastSuccessAt": "2026-11-28 21:36:28.327000",
+        "lastFailureAt": null,
+        "consecutiveFailures": 0,
+        "createdAt": "2026-11-28 21:36:28.240000"
+      },
+      {
+        "name": "HousingWire",
+        "continent": "North America",
+        "isEnabled": true,
+        "robotsAllowed": true,
+        "lastHttpStatus": 200,
+        "feedItemCount": 10,
+        "lastSuccessAt": "2026-11-28 21:36:28.327000",
+        "lastFailureAt": null,
+        "consecutiveFailures": 0,
+        "createdAt": "2026-11-28 21:36:28.240000"
+      },
+      {
+        "name": "Bisnow Commercial Real Estate",
+        "continent": "North America",
+        "isEnabled": true,
+        "robotsAllowed": true,
+        "lastHttpStatus": 200,
+        "feedItemCount": 10,
+        "lastSuccessAt": "2026-11-28 21:36:28.327000",
+        "lastFailureAt": null,
+        "consecutiveFailures": 0,
+        "createdAt": "2026-11-28 21:36:28.240000"
+      },
+      {
+        "name": "Globe and Mail Real Estate",
+        "continent": "North America",
+        "isEnabled": true,
+        "robotsAllowed": true,
+        "lastHttpStatus": 200,
+        "feedItemCount": 29,
+        "lastSuccessAt": "2026-11-28 21:36:28.327000",
+        "lastFailureAt": null,
+        "consecutiveFailures": 0,
+        "createdAt": "2026-11-28 21:36:28.240000"
+      },
+      {
+        "name": "EdgeProp Singapore",
+        "continent": "Asia",
+        "isEnabled": true,
+        "robotsAllowed": true,
+        "lastHttpStatus": 200,
+        "feedItemCount": 10,
+        "lastSuccessAt": "2026-11-28 21:36:28.327000",
+        "lastFailureAt": null,
+        "consecutiveFailures": 0,
+        "createdAt": "2026-11-28 21:36:28.240000"
+      },
+      {
+        "name": "NHK World Business",
+        "continent": "Asia",
+        "isEnabled": true,
+        "robotsAllowed": true,
+        "lastHttpStatus": 200,
+        "feedItemCount": 86,
+        "lastSuccessAt": "2026-11-28 21:36:28.327000",
+        "lastFailureAt": null,
+        "consecutiveFailures": 0,
+        "createdAt": "2026-11-28 21:36:28.240000"
+      },
+      {
+        "name": "ABC News Australia Business",
+        "continent": "Oceania",
+        "isEnabled": true,
+        "robotsAllowed": true,
+        "lastHttpStatus": 200,
+        "feedItemCount": 25,
+        "lastSuccessAt": "2026-11-28 21:36:28.327000",
+        "lastFailureAt": null,
+        "consecutiveFailures": 0,
+        "createdAt": "2026-11-28 21:36:28.240000"
+      }
+    ]
+  },
+  "D_collection_reconciliation": {
+    "scrape_runs_count": 17,
+    "scrape_runs_sums": {
+      "newsDiscovered": 1027,
+      "relevantSelected": 561,
+      "duplicatesDetected": 134,
+      "draftsGenerated": 433,
+      "verificationRequired": 88,
+      "translationsDone": 10
+    },
+    "raw_news_item": {
+      "total": 1012,
+      "isRelevant_true": 564,
+      "isDuplicate_true": 3,
+      "by_status": {
+        "DISCOVERED": 103,
+        "DRAFT_CREATED": 370,
+        "EXCLUDED": 451,
+        "NEEDS_VERIFICATION": 88
+      },
+      "duplicate_canonical_url_groups": 0,
+      "duplicate_content_hash_groups": 0
+    },
+    "editorial_generation": {
+      "total": 561,
+      "by_status": {
+        "FAILED": 128,
+        "SAVED_AS_DRAFT": 433
+      },
+      "by_verificationStatus": {
+        "NEEDS_VERIFICATION": 283,
+        "READY_FOR_DRAFT": 278
+      }
+    },
+    "runs": [
+      {
+        "id": "py_aebdf8f1eac84a208cffbb",
+        "runType": "AUDIT_E2E",
+        "status": "COMPLETED",
+        "discovered": 15,
+        "relevant": 0,
+        "duplicates": 13,
+        "drafts": 0,
+        "verReq": 0
+      },
+      {
+        "id": "py_e5ce3be68f7741f9b03cca",
+        "runType": "AUDIT_E2E",
+        "status": "COMPLETED",
+        "discovered": 0,
+        "relevant": 0,
+        "duplicates": 0,
+        "drafts": 0,
+        "verReq": 0
+      },
+      {
+        "id": "py_1d9368d6175d44fcb1ca2e",
+        "runType": "AUDIT_E2E",
+        "status": "COMPLETED",
+        "discovered": 15,
+        "relevant": 13,
+        "duplicates": 0,
+        "drafts": 0,
+        "verReq": 0
+      },
+      {
+        "id": "py_592e695d979347b4b33a10",
+        "runType": "RETRY",
+        "status": "COMPLETED",
+        "discovered": 0,
+        "relevant": 0,
+        "duplicates": 0,
+        "drafts": 0,
+        "verReq": 0
+      },
+      {
+        "id": "py_85a075d24c3c48d1be0671",
+        "runType": "RETRY",
+        "status": "COMPLETED",
+        "discovered": 2,
+        "relevant": 2,
+        "duplicates": 0,
+        "drafts": 2,
+        "verReq": 0
+      },
+      {
+        "id": "py_f640bb7e60b84879a55dff",
+        "runType": "RETRY",
+        "status": "COMPLETED",
+        "discovered": 2,
+        "relevant": 2,
+        "duplicates": 0,
+        "drafts": 2,
+        "verReq": 0
+      },
+      {
+        "id": "py_f4ee8090e6664299b1c749",
+        "runType": "RETRY",
+        "status": "COMPLETED",
+        "discovered": 2,
+        "relevant": 0,
+        "duplicates": 0,
+        "drafts": 0,
+        "verReq": 0
+      },
+      {
+        "id": "py_d07d642973b8449cb3b64d",
+        "runType": "RETRY",
+        "status": "COMPLETED",
+        "discovered": 0,
+        "relevant": 0,
+        "duplicates": 0,
+        "drafts": 0,
+        "verReq": 0
+      },
+      {
+        "id": "py_df5d2620f9a441988bcdc5",
+        "runType": "RETRY_STATE",
+        "status": "RUNNING",
+        "discovered": 0,
+        "relevant": 0,
+        "duplicates": 0,
+        "drafts": 0,
+        "verReq": 0
+      },
+      {
+        "id": "py_dd026c33f0624d2e859619",
+        "runType": "SOURCE_RECOVERY_CONTROLLED",
+        "status": "COMPLETED",
+        "discovered": 153,
+        "relevant": 94,
+        "duplicates": 20,
+        "drafts": 7,
+        "verReq": 18
+      },
+      {
+        "id": "py_d74144bbbc36458bafa71e",
+        "runType": "PHASE2_8STATE_ROLLOUT",
+        "status": "COMPLETED",
+        "discovered": 354,
+        "relevant": 191,
+        "duplicates": 90,
+        "drafts": 191,
+        "verReq": 6
+      },
+      {
+        "id": "py_da43131e76ce4511b24307",
+        "runType": "PHASE3_WEAK_COVERAGE_BATCH",
+        "status": "COMPLETED",
+        "discovered": 125,
+        "relevant": 62,
+        "duplicates": 3,
+        "drafts": 46,
+        "verReq": 1
+      },
+      {
+        "id": "py_57fbab7af13040babbad07",
+        "runType": "PHASE3_WEAK_COVERAGE_BATCH",
+        "status": "COMPLETED",
+        "discovered": 104,
+        "relevant": 70,
+        "duplicates": 1,
+        "drafts": 70,
+        "verReq": 0
+      },
+      {
+        "id": "py_14510e3c694f4d339a266b",
+        "runType": "PHASE3_WEAK_COVERAGE_BATCH",
+        "status": "COMPLETED",
+        "discovered": 45,
+        "relevant": 24,
+        "duplicates": 0,
+        "drafts": 24,
+        "verReq": 0
+      },
+      {
+        "id": "py_41a70d9ad02c467387452e",
+        "runType": "PHASE3_WEAK_COVERAGE_BATCH",
+        "status": "COMPLETED",
+        "discovered": 70,
+        "relevant": 42,
+        "duplicates": 5,
+        "drafts": 42,
+        "verReq": 2
+      },
+      {
+        "id": "py_ec351c823c7c449cb761d3",
+        "runType": "PHASE4_17REGIONS_BATCH",
+        "status": "COMPLETED",
+        "discovered": 125,
+        "relevant": 52,
+        "duplicates": 1,
+        "drafts": 40,
+        "verReq": 52
+      },
+      {
+        "id": "py_bca89fd4c163409aa3e741",
+        "runType": "PHASE6_FRESH_LIVE_VALIDATION",
+        "status": "COMPLETED",
+        "discovered": 15,
+        "relevant": 9,
+        "duplicates": 1,
+        "drafts": 9,
+        "verReq": 9
+      }
+    ]
+  },
+  "E_articles_audit": {
+    "total": 508,
+    "by_status": {
+      "PUBLISHED": 74,
+      "ARCHIVED": 272,
+      "DRAFT": 162
+    },
+    "by_countryCode": {
+      "IN": 508
+    },
+    "by_continent": {
+      "Asia": 508
+    },
+    "no_state_and_no_district_count": 468,
+    "suspicious_international_count": 30,
+    "suspicious_international": [
+      {
+        "id": "cmwuwx0cf0007bpt8oy12tqyl",
+        "status": "PUBLISHED",
+        "title": "Global Investors Eye India's Real Estate Growth Story",
+        "sourceName": "Reuters Global Real Estate",
+        "host": "reuters.com",
+        "stateName": null,
+        "districtName": null,
+        "countryCode": "IN",
+        "matched_intl_domain": "GL"
+      },
+      {
+        "id": "cmwuwx0cv000vbpt8zgbwz0rj",
+        "status": "PUBLISHED",
+        "title": "Cross-Border NRI Real Estate Acquisitions Climb 28% Across Mumbai, Bengaluru and Hyderabad",
+        "sourceName": "Reuters Global Real Estate",
+        "host": "reuters.com",
+        "stateName": null,
+        "districtName": null,
+        "countryCode": "IN",
+        "matched_intl_domain": "GL"
+      },
+      {
+        "id": "cmwuxym2q000dhlpmzw143byw",
+        "status": "PUBLISHED",
+        "title": "Dubai and Singapore Prime Residences See Renewed Capital Inflow from Indian Family Offices",
+        "sourceName": "Realty & More",
+        "host": "realtynmore.com",
+        "stateName": null,
+        "districtName": null,
+        "countryCode": "IN",
+        "matched_intl_domain": null
+      },
+      {
+        "id": "cmwvviszo0002vx9wyd4ezzub",
+        "status": "PUBLISHED",
+        "title": "Eight questions for evaluating PPE technology",
+        "sourceName": "HousingWire",
+        "host": "www.housingwire.com",
+        "stateName": null,
+        "districtName": null,
+        "countryCode": "IN",
+        "matched_intl_domain": "US"
+      },
+      {
+        "id": "cmwvvit080004vx9wqm2cfmwt",
+        "status": "PUBLISHED",
+        "title": "From documents to decisions: Keeping loan data in sync across mortgage capital markets",
+        "sourceName": "HousingWire",
+        "host": "www.housingwire.com",
+        "stateName": null,
+        "districtName": null,
+        "countryCode": "IN",
+        "matched_intl_domain": "US"
+      },
+      {
+        "id": "cmwvvit0b0006vx9w752d9qmm",
+        "status": "PUBLISHED",
+        "title": "As cities act to shred housing's red-tape, Boston homes in on parking",
+        "sourceName": "HousingWire",
+        "host": "www.housingwire.com",
+        "stateName": null,
+        "districtName": null,
+        "countryCode": "IN",
+        "matched_intl_domain": "US"
+      },
+      {
+        "id": "cmwvvit0d0008vx9w44n4piyr",
+        "status": "PUBLISHED",
+        "title": "BTR sector fears Treasury rules move the goal line on investor ban",
+        "sourceName": "HousingWire",
+        "host": "www.housingwire.com",
+        "stateName": null,
+        "districtName": null,
+        "countryCode": "IN",
+        "matched_intl_domain": "US"
+      },
+      {
+        "id": "cmwvvit0g000avx9w7qk932uo",
+        "status": "PUBLISHED",
+        "title": "What will Social Security look like in 2027 and beyond?",
+        "sourceName": "HousingWire",
+        "host": "www.housingwire.com",
+        "stateName": null,
+        "districtName": null,
+        "countryCode": "IN",
+        "matched_intl_domain": "US"
+      },
+      {
+        "id": "cmwvvit0i000cvx9wk8pc2y4e",
+        "status": "PUBLISHED",
+        "title": "FHFA maps out FICO 10T rollout with broad eligibility by late 2028",
+        "sourceName": "HousingWire",
+        "host": "www.housingwire.com",
+        "stateName": null,
+        "districtName": null,
+        "countryCode": "IN",
+        "matched_intl_domain": "US"
+      },
+      {
+        "id": "cmwvvitgp000fvx9w3x5le76p",
+        "status": "PUBLISHED",
+        "title": "Rent arrears reach \u00a39,000 as court delays double landlord losses",
+        "sourceName": "PropertyWire",
+        "host": "www.propertywire.com",
+        "stateName": null,
+        "districtName": null,
+        "countryCode": "IN",
+        "matched_intl_domain": "GB"
+      },
+      {
+        "id": "cmwvvitgu000hvx9wm3jc6gv3",
+        "status": "PUBLISHED",
+        "title": "Property agents cannot evade investigations by switching schemes",
+        "sourceName": "PropertyWire",
+        "host": "www.propertywire.com",
+        "stateName": null,
+        "districtName": null,
+        "countryCode": "IN",
+        "matched_intl_domain": "GB"
+      },
+      {
+        "id": "cmwvvitgz000jvx9wer9iwzet",
+        "status": "PUBLISHED",
+        "title": "UK property auction sales decline 14.6% in October 2026",
+        "sourceName": "PropertyWire",
+        "host": "www.propertywire.com",
+        "stateName": null,
+        "districtName": null,
+        "countryCode": "IN",
+        "matched_intl_domain": "GB"
+      },
+      {
+        "id": "cmwvvith3000lvx9w0q385utw",
+        "status": "PUBLISHED",
+        "title": "Property tech firms focus on augmenting staff roles with AI",
+        "sourceName": "PropertyWire",
+        "host": "www.propertywire.com",
+        "stateName": null,
+        "districtName": null,
+        "countryCode": "IN",
+        "matched_intl_domain": "GB"
+      },
+      {
+        "id": "cmwvvith7000nvx9wxrwaoeiw",
+        "status": "PUBLISHED",
+        "title": "Later life mortgage lending reaches \u00a36.6bn in Q3 2026",
+        "sourceName": "PropertyWire",
+        "host": "www.propertywire.com",
+        "stateName": null,
+        "districtName": null,
+        "countryCode": "IN",
+        "matched_intl_domain": "GB"
+      },
+      {
+        "id": "cmwvvithc000pvx9w5laulgv9",
+        "status": "PUBLISHED",
+        "title": "Industry body calls for housing focus in Scottish Budget",
+        "sourceName": "PropertyWire",
+        "host": "www.propertywire.com",
+        "stateName": null,
+        "districtName": null,
+        "countryCode": "IN",
+        "matched_intl_domain": "GB"
+      },
+      {
+        "id": "cmwvxuclm001u10721kh4a4qg",
+        "status": "PUBLISHED",
+        "title": "Pennsylvania settlement shows where mortgage joint ventures can run into RESPA trouble",
+        "sourceName": "HousingWire",
+        "host": "www.housingwire.com",
+        "stateName": null,
+        "districtName": null,
+        "countryCode": "IN",
+        "matched_intl_domain": "US"
+      },
+      {
+        "id": "cmwx1k8i30002jzaymd39rezz",
+        "status": "ARCHIVED",
+        "title": "Court upholds NYC rent freeze backed by Mayor Mamdani",
+        "sourceName": "HousingWire",
+        "host": "www.housingwire.com",
+        "stateName": null,
+        "districtName": null,
+        "countryCode": "IN",
+        "matched_intl_domain": "US"
+      },
+      {
+        "id": "cmwx1k8ia0004jzayxoni033v",
+        "status": "ARCHIVED",
+        "title": "New home sales surge in October, but demand signals remain soft",
+        "sourceName": "HousingWire",
+        "host": "www.housingwire.com",
+        "stateName": null,
+        "districtName": null,
+        "countryCode": "IN",
+        "matched_intl_domain": "US"
+      },
+      {
+        "id": "cmwx1k8ib0006jzayha4dotet",
+        "status": "DRAFT",
+        "title": "Housing data shocks to the upside: Will we get sub-7% rates for Christmas?",
+        "sourceName": "HousingWire",
+        "host": "www.housingwire.com",
+        "stateName": null,
+        "districtName": null,
+        "countryCode": "IN",
+        "matched_intl_domain": "US"
+      },
+      {
+        "id": "cmwx1k8id0008jzayuuye2jqg",
+        "status": "DRAFT",
+        "title": "Colorado first responders can now get state home mortgage help",
+        "sourceName": "HousingWire",
+        "host": "www.housingwire.com",
+        "stateName": null,
+        "districtName": null,
+        "countryCode": "IN",
+        "matched_intl_domain": "US"
+      },
+      {
+        "id": "cmwx1k8ie000ajzayy2imidvg",
+        "status": "DRAFT",
+        "title": "Better signs agreement with mortgage servicer to grow HELOC volume",
+        "sourceName": "HousingWire",
+        "host": "www.housingwire.com",
+        "stateName": null,
+        "districtName": null,
+        "countryCode": "IN",
+        "matched_intl_domain": "US"
+      },
+      {
+        "id": "cmwx1k8ig000cjzayqch4001t",
+        "status": "DRAFT",
+        "title": "Luminate Bank buys Real Genius mortgage unit",
+        "sourceName": "HousingWire",
+        "host": "www.housingwire.com",
+        "stateName": null,
+        "districtName": null,
+        "countryCode": "IN",
+        "matched_intl_domain": "US"
+      },
+      {
+        "id": "cmwx1k8my000fjzayn6ki8mwe",
+        "status": "DRAFT",
+        "title": "Nationwide launches 1% deposit mortgage for first-time buyers",
+        "sourceName": "PropertyWire",
+        "host": "www.propertywire.com",
+        "stateName": null,
+        "districtName": null,
+        "countryCode": "IN",
+        "matched_intl_domain": "GB"
+      },
+      {
+        "id": "cmwx1k8n0000hjzayjv9dzcvs",
+        "status": "DRAFT",
+        "title": "LRG to acquire JLL's UK high street estate agency business",
+        "sourceName": "PropertyWire",
+        "host": "www.propertywire.com",
+        "stateName": null,
+        "districtName": null,
+        "countryCode": "IN",
+        "matched_intl_domain": "GB"
+      },
+      {
+        "id": "cmwx1k8n2000jjzay67yso3nx",
+        "status": "ARCHIVED",
+        "title": "Second home numbers fall 9.7% in England's coastal hotspots",
+        "sourceName": "PropertyWire",
+        "host": "www.propertywire.com",
+        "stateName": null,
+        "districtName": null,
+        "countryCode": "IN",
+        "matched_intl_domain": "GB"
+      },
+      {
+        "id": "cmwx1k8n4000ljzaygs7eig1p",
+        "status": "DRAFT",
+        "title": "Independent estate agents face mounting pressures in 2027",
+        "sourceName": "PropertyWire",
+        "host": "www.propertywire.com",
+        "stateName": null,
+        "districtName": null,
+        "countryCode": "IN",
+        "matched_intl_domain": "GB"
+      },
+      {
+        "id": "cmwx1k8n5000njzayq7mihve2",
+        "status": "DRAFT",
+        "title": "AI conveyancing firm launches pre-offer property tool",
+        "sourceName": "PropertyWire",
+        "host": "www.propertywire.com",
+        "stateName": null,
+        "districtName": null,
+        "countryCode": "IN",
+        "matched_intl_domain": "GB"
+      },
+      {
+        "id": "cmwyg9atw00whagqz3fe9y3u0",
+        "status": "DRAFT",
+        "title": "Indian buyers in Dubai shift towards smaller homes; ready-to-move-in properties command 28",
+        "sourceName": "HT Real Estate",
+        "host": "www.hindustantimes.com",
+        "stateName": null,
+        "districtName": null,
+        "countryCode": "IN",
+        "matched_intl_domain": null
+      },
+      {
+        "id": "cmwygoroe00vgwiqcoliqwljs",
+        "status": "ARCHIVED",
+        "title": "Out on bail, drug peddlers fly to Dubai, rebuild OG network with 800 clients",
+        "sourceName": "TOI Hyderabad",
+        "host": "timesofindia.indiatimes.com",
+        "stateName": null,
+        "districtName": null,
+        "countryCode": "IN",
+        "matched_intl_domain": null
+      },
+      {
+        "id": "cmwyhq3se005bkn03hfhuj812",
+        "status": "DRAFT",
+        "title": "India Real Estate Investment: Nisus Finance acquires Dubai Grade A residential asset for U",
+        "sourceName": "The Hindu BusinessLine Real Estate",
+        "host": "www.thehindubusinessline.com",
+        "stateName": null,
+        "districtName": null,
+        "countryCode": "IN",
+        "matched_intl_domain": null
+      }
+    ],
+    "no_state_sample": [
+      {
+        "id": "cmwuwx0c70001bpt88vbbzbgr",
+        "status": "PUBLISHED",
+        "title": "The Future of Real Estate, Clearly Told",
+        "sourceName": "PropNewsTime",
+        "host": "propnewstime.com"
+      },
+      {
+        "id": "cmwuwx0cd0003bpt8pubndtkc",
+        "status": "PUBLISHED",
+        "title": "Affordable Housing Gains Momentum Across Tier-2 Cities",
+        "sourceName": "Realty & More",
+        "host": "realtynmore.com"
+      },
+      {
+        "id": "cmwuwx0ce0005bpt8o0lr5gyo",
+        "status": "PUBLISHED",
+        "title": "Office Space Demand Remains Strong in India's Major Markets",
+        "sourceName": "PropNewsTime",
+        "host": "propnewstime.com"
+      },
+      {
+        "id": "cmwuwx0ch0009bpt8ebwmv4ng",
+        "status": "PUBLISHED",
+        "title": "Real Estate Investment: Key Trends and Opportunities",
+        "sourceName": "Economic Times Realty",
+        "host": "realty.economictimes.indiatimes.com"
+      },
+      {
+        "id": "cmwuwx0ci000bbpt8wlwe3pa3",
+        "status": "PUBLISHED",
+        "title": "Key Real Estate Law Updates You Should Know",
+        "sourceName": "PropNewsTime",
+        "host": "propnewstime.com"
+      },
+      {
+        "id": "cmwuwx0cj000dbpt86ktv8ve4",
+        "status": "PUBLISHED",
+        "title": "Top Residential Hotspots in India to Watch in 2026",
+        "sourceName": "PropNewsTime",
+        "host": "propnewstime.com"
+      },
+      {
+        "id": "cmwuwx0cl000fbpt8ldmk4ge8",
+        "status": "PUBLISHED",
+        "title": "UP RERA Cracks Down on Unregistered Housing Projects and Illegal Pre-L",
+        "sourceName": "Realty & More",
+        "host": "realtynmore.com"
+      },
+      {
+        "id": "cmwuwx0cm000hbpt8o6ecv7dy",
+        "status": "PUBLISHED",
+        "title": "R&M Podium: Infrastructure Corridors and Expressways Reshaping Urban C",
+        "sourceName": "Realty & More",
+        "host": "realtynmore.com"
+      },
+      {
+        "id": "cmwuwx0cn000jbpt8ckcf86c0",
+        "status": "PUBLISHED",
+        "title": "Luxury Housing Inflows Surge in Gurgaon and South Mumbai as HNI Buyers",
+        "sourceName": "PropNewsTime",
+        "host": "propnewstime.com"
+      },
+      {
+        "id": "cmwuwx0cp000lbpt8gqtc1hx0",
+        "status": "PUBLISHED",
+        "title": "Grade-A Warehousing and Industrial Logistics Witness Record 45 Million",
+        "sourceName": "Realty & More",
+        "host": "realtynmore.com"
+      },
+      {
+        "id": "cmwuwx0cq000nbpt8c2q9pl32",
+        "status": "PUBLISHED",
+        "title": "SEBI Finalizes Small and Medium REIT Guidelines to Broaden Fractional ",
+        "sourceName": "Economic Times Realty",
+        "host": "realty.economictimes.indiatimes.com"
+      },
+      {
+        "id": "cmwuwx0cr000pbpt8xroff3g6",
+        "status": "PUBLISHED",
+        "title": "PropTech and Artificial Intelligence in Smart Building Maintenance and",
+        "sourceName": "PropNewsTime",
+        "host": "propnewstime.com"
+      },
+      {
+        "id": "cmwuwx0cs000rbpt8jy40c800",
+        "status": "PUBLISHED",
+        "title": "Recovery In Real Estate Sentiment: Knight Frank-NAREDCO Q3 2026 Compre",
+        "sourceName": "Realty & More",
+        "host": "realtynmore.com"
+      },
+      {
+        "id": "cmwuwx0ct000tbpt88cup4105",
+        "status": "PUBLISHED",
+        "title": "Chennai Building Approvals Revamp: CMDA Implements Automated Online Si",
+        "sourceName": "PropNewsTime",
+        "host": "propnewstime.com"
+      },
+      {
+        "id": "cmwux4tdc00017e9jp5xo99s0",
+        "status": "PUBLISHED",
+        "title": "Sustainable Architecture and ESG Compliance Become Core Mandates for I",
+        "sourceName": "Realty & More",
+        "host": "realtynmore.com"
+      },
+      {
+        "id": "cmwuxym270001hlpm7gd4mr5v",
+        "status": "PUBLISHED",
+        "title": "Bengaluru Tech Corridor Office Absorption Crosses 18 Million Sq Ft Led",
+        "sourceName": "PropNewsTime",
+        "host": "propnewstime.com"
+      },
+      {
+        "id": "cmwuxym2d0003hlpmacaabaon",
+        "status": "PUBLISHED",
+        "title": "RBI Holds Repo Rate Steady at 6.5%: Home Loan Borrowers Benefit from S",
+        "sourceName": "Realty & More",
+        "host": "realtynmore.com"
+      },
+      {
+        "id": "cmwuxym2g0005hlpmxxl4rxnc",
+        "status": "PUBLISHED",
+        "title": "Noida International Airport at Jewar Triggers 40% Surge in Surrounding",
+        "sourceName": "Realty & More",
+        "host": "realtynmore.com"
+      },
+      {
+        "id": "cmwuxym2j0007hlpm85xwu8wq",
+        "status": "PUBLISHED",
+        "title": "Co-Living and Student Housing Gain Traction as High-Yield Alternative ",
+        "sourceName": "PropNewsTime",
+        "host": "propnewstime.com"
+      },
+      {
+        "id": "cmwuxym2m0009hlpm0qaq1unc",
+        "status": "PUBLISHED",
+        "title": "Digital Land Titling and Blockchain Registry Pilot Launched Across Sel",
+        "sourceName": "PropNewsTime",
+        "host": "propnewstime.com"
+      },
+      {
+        "id": "cmwuxym2o000bhlpm4m8ngo5e",
+        "status": "PUBLISHED",
+        "title": "Supreme Court Clarifies Insolvency Protections for Homebuyers Under IB",
+        "sourceName": "Realty & More",
+        "host": "realtynmore.com"
+      },
+      {
+        "id": "cmwuxym2t000fhlpms6dn31jr",
+        "status": "PUBLISHED",
+        "title": "Data Center Parks Emerge as the Fastest Growing Commercial Segment Acr",
+        "sourceName": "PropNewsTime",
+        "host": "propnewstime.com"
+      },
+      {
+        "id": "cmwuxym2v000hhlpm9sh07sq3",
+        "status": "PUBLISHED",
+        "title": "Smart Water Recycling and Solar Microgrids Mandated for Township Appro",
+        "sourceName": "Realty & More",
+        "host": "realtynmore.com"
+      },
+      {
+        "id": "cmwuxym2x000jhlpm4t0xmpe4",
+        "status": "PUBLISHED",
+        "title": "Pre-Engineered Steel Structures and Modular Precast Slashes High-Rise ",
+        "sourceName": "PropNewsTime",
+        "host": "propnewstime.com"
+      },
+      {
+        "id": "cmwvviucr000svx9wy9fwrvte",
+        "status": "PUBLISHED",
+        "title": "Nexus Select Trust Enters Kolkata with Rs 376 Crore Acquisition of Dia",
+        "sourceName": "Realty & More",
+        "host": "realtynmore.com"
+      }
+    ]
+  },
+  "F_country_hierarchy": {
+    "total_countries": 48,
+    "by_continent": {
+      "Europe": 13,
+      "Middle East": 6,
+      "Africa": 5,
+      "North America": 3,
+      "Asia": 15,
+      "Oceania": 2,
+      "South America": 4
+    },
+    "middle_east_as_continent": [
+      "United Arab Emirates",
+      "Saudi Arabia",
+      "Oman",
+      "Bahrain",
+      "Kuwait",
+      "Qatar"
+    ]
+  },
+  "districts_summary": {
+    "active_districts": 763,
+    "total_districts": 763,
+    "by_scanStatus": {
+      "COVERED": 116,
+      "NO_NEWS_FOUND": 10,
+      "PARTIALLY_COVERED": 637
+    }
+  }
+}

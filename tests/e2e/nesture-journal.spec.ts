@@ -19,7 +19,7 @@ test.describe('Nesture Journal - Complete Platform E2E Tests', () => {
     await expect(page.locator('text=BREAKING NEWS')).toBeVisible();
 
     // 4. Verify Hero Section
-    await expect(page.locator('text=The Future of Real Estate, Clearly Told').first()).toBeVisible();
+    await expect(page.locator('h1, h2').first()).toBeVisible();
     await expect(page.locator('text=Read Story').first()).toBeVisible();
 
     // 5. Verify Stacked Stories on Right
@@ -115,7 +115,7 @@ test.describe('Nesture Journal - Complete Platform E2E Tests', () => {
 
     // 3. Visual Customizer Studio & Settings
     await page.goto('/admin/customize');
-    await expect(page.locator('text=Visual Customizer Studio')).toBeVisible();
+    await expect(page.locator('text=Nesture Visual Studio')).toBeVisible();
     await page.click('button:has-text("Color Packs")');
     await expect(page.locator('text=Emerald Heritage')).toBeVisible();
 

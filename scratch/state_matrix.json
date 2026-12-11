@@ -1,0 +1,396 @@
+[
+  {
+    "name": "Andaman and Nicobar Islands",
+    "stateCode": "IN-AN",
+    "regionType": "UT",
+    "districts": 3,
+    "regionalSources": 1,
+    "statuses": {
+      "PARTIALLY_COVERED": 3
+    }
+  },
+  {
+    "name": "Andhra Pradesh",
+    "stateCode": "IN-AP",
+    "regionType": "STATE",
+    "districts": 28,
+    "regionalSources": 3,
+    "statuses": {
+      "PARTIALLY_COVERED": 22,
+      "COVERED": 6
+    }
+  },
+  {
+    "name": "Arunachal Pradesh",
+    "stateCode": "IN-AR",
+    "regionType": "STATE",
+    "districts": 27,
+    "regionalSources": 1,
+    "statuses": {
+      "PARTIALLY_COVERED": 27
+    }
+  },
+  {
+    "name": "Assam",
+    "stateCode": "IN-AS",
+    "regionType": "STATE",
+    "districts": 35,
+    "regionalSources": 1,
+    "statuses": {
+      "PARTIALLY_COVERED": 29,
+      "COVERED": 6
+    }
+  },
+  {
+    "name": "Bihar",
+    "stateCode": "IN-BR",
+    "regionType": "STATE",
+    "districts": 38,
+    "regionalSources": 1,
+    "statuses": {
+      "PARTIALLY_COVERED": 35,
+      "COVERED": 3
+    }
+  },
+  {
+    "name": "Chandigarh",
+    "stateCode": "IN-CH",
+    "regionType": "UT",
+    "districts": 1,
+    "regionalSources": 3,
+    "statuses": {
+      "COVERED": 1
+    }
+  },
+  {
+    "name": "Chhattisgarh",
+    "stateCode": "IN-CG",
+    "regionType": "STATE",
+    "districts": 33,
+    "regionalSources": 1,
+    "statuses": {
+      "PARTIALLY_COVERED": 33
+    }
+  },
+  {
+    "name": "Delhi",
+    "stateCode": "IN-DL",
+    "regionType": "UT",
+    "districts": 13,
+    "regionalSources": 4,
+    "statuses": {
+      "PARTIALLY_COVERED": 7,
+      "COVERED": 6
+    }
+  },
+  {
+    "name": "Goa",
+    "stateCode": "IN-GA",
+    "regionType": "STATE",
+    "districts": 3,
+    "regionalSources": 1,
+    "statuses": {
+      "COVERED": 1,
+      "PARTIALLY_COVERED": 2
+    }
+  },
+  {
+    "name": "Gujarat",
+    "stateCode": "IN-GJ",
+    "regionType": "STATE",
+    "districts": 34,
+    "regionalSources": 6,
+    "statuses": {
+      "COVERED": 6,
+      "PARTIALLY_COVERED": 28
+    }
+  },
+  {
+    "name": "Haryana",
+    "stateCode": "IN-HR",
+    "regionType": "STATE",
+    "districts": 23,
+    "regionalSources": 2,
+    "statuses": {
+      "PARTIALLY_COVERED": 18,
+      "COVERED": 5
+    }
+  },
+  {
+    "name": "Himachal Pradesh",
+    "stateCode": "IN-HP",
+    "regionType": "STATE",
+    "districts": 12,
+    "regionalSources": 1,
+    "statuses": {
+      "PARTIALLY_COVERED": 8,
+      "COVERED": 4
+    }
+  },
+  {
+    "name": "Jammu and Kashmir",
+    "stateCode": "IN-JK",
+    "regionType": "UT",
+    "districts": 20,
+    "regionalSources": 2,
+    "statuses": {
+      "PARTIALLY_COVERED": 17,
+      "COVERED": 3
+    }
+  },
+  {
+    "name": "Jharkhand",
+    "stateCode": "IN-JH",
+    "regionType": "STATE",
+    "districts": 24,
+    "regionalSources": 1,
+    "statuses": {
+      "PARTIALLY_COVERED": 20,
+      "COVERED": 4
+    }
+  },
+  {
+    "name": "Karnataka",
+    "stateCode": "IN-KA",
+    "regionType": "STATE",
+    "districts": 31,
+    "regionalSources": 7,
+    "statuses": {
+      "PARTIALLY_COVERED": 23,
+      "NO_NEWS_FOUND": 1,
+      "COVERED": 7
+    }
+  },
+  {
+    "name": "Kerala",
+    "stateCode": "IN-KL",
+    "regionType": "STATE",
+    "districts": 14,
+    "regionalSources": 5,
+    "statuses": {
+      "COVERED": 5,
+      "PARTIALLY_COVERED": 8,
+      "NO_NEWS_FOUND": 1
+    }
+  },
+  {
+    "name": "Ladakh",
+    "stateCode": "IN-LA",
+    "regionType": "UT",
+    "districts": 8,
+    "regionalSources": 0,
+    "statuses": {
+      "PARTIALLY_COVERED": 8
+    }
+  },
+  {
+    "name": "Lakshadweep",
+    "stateCode": "IN-LD",
+    "regionType": "UT",
+    "districts": 1,
+    "regionalSources": 0,
+    "statuses": {
+      "PARTIALLY_COVERED": 1
+    }
+  },
+  {
+    "name": "Madhya Pradesh",
+    "stateCode": "IN-MP",
+    "regionType": "STATE",
+    "districts": 55,
+    "regionalSources": 2,
+    "statuses": {
+      "PARTIALLY_COVERED": 49,
+      "COVERED": 4,
+      "NO_NEWS_FOUND": 2
+    }
+  },
+  {
+    "name": "Maharashtra",
+    "stateCode": "IN-MH",
+    "regionType": "STATE",
+    "districts": 36,
+    "regionalSources": 8,
+    "statuses": {
+      "COVERED": 6,
+      "PARTIALLY_COVERED": 29,
+      "NO_NEWS_FOUND": 1
+    }
+  },
+  {
+    "name": "Manipur",
+    "stateCode": "IN-MN",
+    "regionType": "STATE",
+    "districts": 16,
+    "regionalSources": 1,
+    "statuses": {
+      "PARTIALLY_COVERED": 16
+    }
+  },
+  {
+    "name": "Meghalaya",
+    "stateCode": "IN-ML",
+    "regionType": "STATE",
+    "districts": 12,
+    "regionalSources": 1,
+    "statuses": {
+      "COVERED": 1,
+      "PARTIALLY_COVERED": 11
+    }
+  },
+  {
+    "name": "Mizoram",
+    "stateCode": "IN-MZ",
+    "regionType": "STATE",
+    "districts": 11,
+    "regionalSources": 1,
+    "statuses": {
+      "PARTIALLY_COVERED": 10,
+      "COVERED": 1
+    }
+  },
+  {
+    "name": "Nagaland",
+    "stateCode": "IN-NL",
+    "regionType": "STATE",
+    "districts": 17,
+    "regionalSources": 1,
+    "statuses": {
+      "COVERED": 3,
+      "PARTIALLY_COVERED": 14
+    }
+  },
+  {
+    "name": "Odisha",
+    "stateCode": "IN-OD",
+    "regionType": "STATE",
+    "districts": 30,
+    "regionalSources": 1,
+    "statuses": {
+      "PARTIALLY_COVERED": 28,
+      "COVERED": 2
+    }
+  },
+  {
+    "name": "Puducherry",
+    "stateCode": "IN-PY",
+    "regionType": "UT",
+    "districts": 2,
+    "regionalSources": 1,
+    "statuses": {
+      "PARTIALLY_COVERED": 1,
+      "COVERED": 1
+    }
+  },
+  {
+    "name": "Punjab",
+    "stateCode": "IN-PB",
+    "regionType": "STATE",
+    "districts": 23,
+    "regionalSources": 4,
+    "statuses": {
+      "COVERED": 5,
+      "PARTIALLY_COVERED": 18
+    }
+  },
+  {
+    "name": "Rajasthan",
+    "stateCode": "IN-RJ",
+    "regionType": "STATE",
+    "districts": 41,
+    "regionalSources": 2,
+    "statuses": {
+      "COVERED": 6,
+      "PARTIALLY_COVERED": 33,
+      "NO_NEWS_FOUND": 2
+    }
+  },
+  {
+    "name": "Sikkim",
+    "stateCode": "IN-SK",
+    "regionType": "STATE",
+    "districts": 6,
+    "regionalSources": 1,
+    "statuses": {
+      "PARTIALLY_COVERED": 6
+    }
+  },
+  {
+    "name": "Tamil Nadu",
+    "stateCode": "IN-TN",
+    "regionType": "STATE",
+    "districts": 38,
+    "regionalSources": 8,
+    "statuses": {
+      "NO_NEWS_FOUND": 5,
+      "COVERED": 8,
+      "PARTIALLY_COVERED": 25
+    }
+  },
+  {
+    "name": "Telangana",
+    "stateCode": "IN-TG",
+    "regionType": "STATE",
+    "districts": 33,
+    "regionalSources": 5,
+    "statuses": {
+      "PARTIALLY_COVERED": 28,
+      "COVERED": 5
+    }
+  },
+  {
+    "name": "The Dadra And Nagar Haveli And Daman And Diu",
+    "stateCode": "IN-38",
+    "regionType": "UT",
+    "districts": 3,
+    "regionalSources": 0,
+    "statuses": {
+      "PARTIALLY_COVERED": 3
+    }
+  },
+  {
+    "name": "Tripura",
+    "stateCode": "IN-TR",
+    "regionType": "STATE",
+    "districts": 8,
+    "regionalSources": 1,
+    "statuses": {
+      "PARTIALLY_COVERED": 8
+    }
+  },
+  {
+    "name": "Uttar Pradesh",
+    "stateCode": "IN-UP",
+    "regionType": "STATE",
+    "districts": 75,
+    "regionalSources": 5,
+    "statuses": {
+      "COVERED": 14,
+      "PARTIALLY_COVERED": 60,
+      "NO_NEWS_FOUND": 1
+    }
+  },
+  {
+    "name": "Uttarakhand",
+    "stateCode": "IN-UK",
+    "regionType": "STATE",
+    "districts": 13,
+    "regionalSources": 2,
+    "statuses": {
+      "PARTIALLY_COVERED": 12,
+      "COVERED": 1
+    }
+  },
+  {
+    "name": "West Bengal",
+    "stateCode": "IN-WB",
+    "regionType": "STATE",
+    "districts": 23,
+    "regionalSources": 4,
+    "statuses": {
+      "PARTIALLY_COVERED": 20,
+      "COVERED": 2,
+      "NO_NEWS_FOUND": 1
+    }
+  }
+]

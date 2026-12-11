@@ -1,16 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
+import { z } from 'zod';
 import prisma from '@/lib/db';
-import { getCurrentUser, hasPermission } from '@/lib/auth/session';
+import { requireApiAuth, safeServerError } from '@/lib/security/api-helpers';
+import { escapeCsvCell } from '@/lib/security/sanitize';
+import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
+const SubscribeSchema = z.object({
+  email: z.string().trim().email().max(254),
+});
+
 export async function GET(req: NextRequest) {
   try {
-    const user = await getCurrentUser();
-    if (!user || !hasPermission(user, 'settings:manage')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const auth = await requireApiAuth({ permission: 'settings:manage' });
+    if (auth.errorResponse) return auth.errorResponse;
 
     const { searchParams } = new URL(req.url);
     const format = searchParams.get('format');
@@ -22,40 +27,53 @@ export async function GET(req: NextRequest) {
     if (format === 'csv') {
       const csvHeader = 'Email,Status,ConsentGiven,CreatedAt\n';
       const csvRows = subscribers
-        .map(
-          (s) =>
-            `"${s.email}","${s.status}","${s.consentGiven}","${s.createdAt.toISOString()}"`
+        .map((s) =>
+          [
+            escapeCsvCell(s.email),
+            escapeCsvCell(s.status),
+            escapeCsvCell(s.consentGiven),
+            escapeCsvCell(s.createdAt.toISOString()),
+          ].join(',')
         )
         .join('\n');
 
       return new NextResponse(csvHeader + csvRows, {
         headers: {
-          'Content-Type': 'text/csv',
+          'Content-Type': 'text/csv; charset=utf-8',
           'Content-Disposition': 'attachment; filename="subscribers.csv"',
+          'X-Content-Type-Options': 'nosniff',
         },
       });
     }
 
     return NextResponse.json({ subscribers, total: subscribers.length });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Newsletter get error:', error);
-    return NextResponse.json({ error: 'Failed to retrieve subscribers' }, { status: 500 });
+    return safeServerError('Failed to retrieve subscribers');
   }
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { email } = body;
+    const ip = getClientIp(req);
+    const rate = checkRateLimit(`newsletter:${ip}`, 10, 10 * 60 * 1000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: 'Too many subscription attempts. Please try again later.' },
+        { status: 429, headers: { 'Retry-After': String(rate.retryAfterSec) } }
+      );
+    }
 
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    const body = await req.json().catch(() => null);
+    const parsed = SubscribeSchema.safeParse(body);
+    if (!parsed.success) {
       return NextResponse.json(
         { error: 'Please enter a valid email address.' },
         { status: 400 }
       );
     }
 
-    const cleanEmail = email.toLowerCase().trim();
+    const cleanEmail = parsed.data.email.toLowerCase();
     const existing = await prisma.newsletterSubscriber.findUnique({
       where: { email: cleanEmail },
     });
@@ -91,8 +109,8 @@ export async function POST(req: NextRequest) {
       success: true,
       message: 'Thank you for subscribing to Nesture Journal market insights!',
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Newsletter subscribe error:', error);
-    return NextResponse.json({ error: 'Failed to process subscription' }, { status: 500 });
+    return safeServerError('Failed to process subscription');
   }
 }

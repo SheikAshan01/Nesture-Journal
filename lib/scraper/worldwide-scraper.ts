@@ -1,4 +1,5 @@
 import prisma from '@/lib/db';
+import { sanitizeEditorialHtml } from '@/lib/security/sanitize';
 
 export interface ScrapedStory {
   title: string;
@@ -11,48 +12,171 @@ export interface ScrapedStory {
   publishedAt?: Date;
 }
 
+export interface RewrittenStoryResult {
+  title: string;
+  shortDescription: string;
+  content: string;
+  seoTitle: string;
+  seoDescription: string;
+  imageAlt: string;
+  readingTime: number;
+  engine: 'python-ai-engine' | 'ts-editorial-rewriter';
+}
+
 export const WORLDWIDE_FEEDS = [
   {
-    name: 'The Real Deal',
-    url: 'https://therealdeal.com/feed/',
-    region: 'Global & US',
-    defaultCategory: 'commercial',
-  },
-  {
-    name: 'HousingWire',
-    url: 'https://www.housingwire.com/feed/',
-    region: 'North America',
+    name: 'PropNewsTime',
+    url: 'https://propnewstime.com/feed/',
+    region: 'India National',
     defaultCategory: 'residential',
-  },
-  {
-    name: 'PropertyWire',
-    url: 'https://www.propertywire.com/feed/',
-    region: 'UK & International',
-    defaultCategory: 'international',
+    description: 'Premier Indian real estate and property intelligence media covering RERA rulings, luxury housing, and corporate leasing.',
   },
   {
     name: 'Realty & More',
     url: 'https://realtynmore.com/feed/',
     region: 'India National',
     defaultCategory: 'development',
+    description: 'Specialized real estate publication hosting national developer summits, UP-RERA analysis, and Grade-A warehousing reports.',
   },
   {
     name: 'Economic Times Realty',
     url: 'https://economictimes.indiatimes.com/industry/services/property-/-cstruction/rssfeeds/2143429.cms',
     region: 'India Institutional',
     defaultCategory: 'finance',
+    description: 'Institutional financial coverage of listed Indian developers, SEBI REIT framework, and township infrastructure capital.',
   },
   {
     name: 'The Hindu BusinessLine Real Estate',
     url: 'https://www.thehindubusinessline.com/news/real-estate/feeder/default.rss',
     region: 'India Markets',
     defaultCategory: 'legal',
+    description: 'South & Pan-India real estate reporting on RERA compliance, commercial office hubs, and urban property markets.',
+  },
+  {
+    name: 'Mint Real Estate',
+    url: 'https://www.livemint.com/rss/companies',
+    region: 'India Business & Realty',
+    defaultCategory: 'finance',
+    description: 'Corporate property deals, REIT earnings, and institutional capital markets across India.',
+  },
+  {
+    name: 'Moneycontrol Property',
+    url: 'https://www.moneycontrol.com/rss/realestate.xml',
+    region: 'India Financial & Realty',
+    defaultCategory: 'residential',
+    description: 'Housing demand, mortgage rates, listed realty stocks, and developer launches across Indian metros.',
+  },
+  {
+    name: 'HT Real Estate',
+    url: 'https://www.hindustantimes.com/feeds/rss/real-estate/rssfeed.xml',
+    region: 'India Metro & NCR',
+    defaultCategory: 'residential',
+    description: 'Delhi-NCR, Mumbai, and metro housing policy, circle rates, and buyer trend coverage.',
+  },
+  {
+    name: 'TOI Real Estate',
+    url: 'https://timesofindia.indiatimes.com/rssfeeds/1898055.cms',
+    region: 'Pan-India Regional',
+    defaultCategory: 'development',
+    description: 'City-level urban infrastructure, expressways, metro expansions, and state real estate updates across India.',
+  },
+  {
+    name: 'Indian Express Cities',
+    url: 'https://indianexpress.com/section/cities/feed/',
+    region: 'State & City Urban Desk',
+    defaultCategory: 'development',
+    description: 'Civic infrastructure, urban redevelopment, zoning policy, and regional housing across Indian states.',
+  },
+  {
+    name: 'Financial Express Real Estate',
+    url: 'https://www.financialexpress.com/business/industry/real-estate/feed/',
+    region: 'India Macro & Infra',
+    defaultCategory: 'finance',
+    description: 'National real estate reports covering lending rates, urban transit corridors, and municipal master plans.',
+  },
+  {
+    name: 'Magicbricks News',
+    url: 'https://www.magicbricks.com/blog/feed/',
+    region: 'India Consumer & Tier-2',
+    defaultCategory: 'residential',
+    description: 'Consumer housing trends, rental yields, ready reckoner rates, and Tier-2/3 city property guides.',
+  },
+  {
+    name: 'Housing.com News',
+    url: 'https://housing.com/news/feed/',
+    region: 'India PropTech & Metro',
+    defaultCategory: 'realty-tech',
+    description: 'PropTech adoption, RERA portals, stamp duty updates, and residential price movement insights.',
+  },
+  {
+    name: '99acres News',
+    url: 'https://www.99acres.com/articles/feed',
+    region: 'India Buyer & Locality Intel',
+    defaultCategory: 'residential',
+    description: 'Micro-market analysis, township launches, and legal due diligence reports for Indian homebuyers.',
+  },
+  {
+    name: 'PropTiger News',
+    url: 'https://www.proptiger.com/guide/feed',
+    region: 'India Research & Advisory',
+    defaultCategory: 'general',
+    description: 'Quarterly residential sales, inventory overhang data, and urban housing research briefs.',
+  },
+  {
+    name: 'Construction Week India',
+    url: 'https://www.constructionweekonline.in/feed',
+    region: 'India Infra & EPC',
+    defaultCategory: 'development',
+    description: 'Mega infrastructure corridors, airports, green buildings, and engineering procurement in India.',
+  },
+  {
+    name: 'Realty+',
+    url: 'https://www.rprealtyplus.com/rss/latest-news.xml',
+    region: 'India Developer & Commercial',
+    defaultCategory: 'commercial',
+    description: 'Commercial leasing, co-working operators, luxury residential launches, and developer leadership news.',
+  },
+  {
+    name: 'The Real Deal',
+    url: 'https://therealdeal.com/feed/',
+    region: 'Global & US',
+    defaultCategory: 'commercial',
+    description: 'Global commercial real estate deals, institutional debt, and US metro property intelligence.',
+  },
+  {
+    name: 'HousingWire',
+    url: 'https://www.housingwire.com/feed/',
+    region: 'North America',
+    defaultCategory: 'residential',
+    description: 'US housing inventory, mortgage rate benchmarks, and residential proptech updates.',
+  },
+  {
+    name: 'PropertyWire',
+    url: 'https://www.propertywire.com/feed/',
+    region: 'UK & International',
+    defaultCategory: 'international',
+    description: 'UK, European, and cross-border residential and commercial property market trends.',
+  },
+  {
+    name: 'Gulf News Property',
+    url: 'https://gulfnews.com/rss/business/property',
+    region: 'Middle East & UAE',
+    defaultCategory: 'international',
+    description: 'Dubai, Abu Dhabi, and GCC luxury developments, freehold regulations, and sovereign property capital.',
+  },
+  {
+    name: 'World Property Journal',
+    url: 'https://www.worldpropertyjournal.com/rss/all-news.xml',
+    region: 'Global Property Markets',
+    defaultCategory: 'international',
+    description: 'Cross-border commercial, resort, and prime residential property investments worldwide.',
   },
   {
     name: 'Curbed',
     url: 'https://www.curbed.com/rss/index.xml',
     region: 'Global Architecture',
     defaultCategory: 'realty-tech',
+    description: 'Urban architecture, sustainable housing design, and smart city development coverage.',
   },
 ];
 
@@ -130,6 +254,193 @@ function slugify(text: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
+const LEXICAL_REPLACEMENTS: Array<[RegExp, string]> = [
+  [/\breal estate\b/gi, 'property sector'],
+  [/\baffordable housing\b/gi, 'budget residential segment'],
+  [/\bluxury housing\b/gi, 'premium residential segment'],
+  [/\boffice space\b/gi, 'Grade-A commercial inventory'],
+  [/\bhomebuyers\b/gi, 'residential buyers'],
+  [/\bhomebuyer\b/gi, 'residential buyer'],
+  [/\bdevelopers\b/gi, 'realty builders'],
+  [/\bdeveloper\b/gi, 'realty builder'],
+  [/\binvestors\b/gi, 'institutional capital'],
+  [/\binvestment\b/gi, 'capital deployment'],
+  [/\bprices\b/gi, 'valuations'],
+  [/\bsurges\b/gi, 'accelerates sharply'],
+  [/\bsurge\b/gi, 'sharp uptick'],
+  [/\brises\b/gi, 'climbs steadily'],
+  [/\blaunches\b/gi, 'unveils'],
+  [/\blaunch\b/gi, 'unveil'],
+  [/\bannounces\b/gi, 'rolls out'],
+  [/\bapproves\b/gi, 'clears'],
+  [/\bplans\b/gi, 'charts'],
+  [/\bboosts\b/gi, 'lifts'],
+  [/\bexpands\b/gi, 'scales up'],
+  [/\breports\b/gi, 'posts'],
+  [/\bdemand\b/gi, 'buyer appetite'],
+  [/\bprojects\b/gi, 'developments'],
+  [/\bgrowth\b/gi, 'expansion'],
+  [/\bmarket\b/gi, 'landscape'],
+  [/\bcracks down on\b/gi, 'enforces strict compliance against'],
+  [/\beyes\b/gi, 'evaluates'],
+  [/\bkey trends\b/gi, 'core market shifts'],
+];
+
+const CATEGORY_LEAD_MAP: Record<string, string> = {
+  residential: 'Housing Brief',
+  commercial: 'Commercial Desk',
+  development: 'Infra Watch',
+  finance: 'Capital Markets',
+  legal: 'Regulatory Dispatch',
+  'realty-tech': 'PropTech Brief',
+  international: 'Global Realty',
+  general: 'Market Desk',
+};
+
+function applyLexicalTransform(text: string): string {
+  let out = text
+    .replace(/\s*[-|—–]\s*(?:Mint|Livemint|Economic Times|ET Realty|Moneycontrol|Hindustan Times|HT|Times of India|TOI|Indian Express|Financial Express|PropNewsTime|Realty & More|Magicbricks|Housing\.com|99acres|PropTiger|Gulf News|The Real Deal|HousingWire|PropertyWire|Curbed|Reuters)\s*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  for (const [pattern, replacement] of LEXICAL_REPLACEMENTS) {
+    out = out.replace(pattern, (match) => {
+      const isCapitalized = /^[A-Z]/.test(match);
+      if (!isCapitalized) return replacement;
+      return replacement.charAt(0).toUpperCase() + replacement.slice(1);
+    });
+  }
+  return out;
+}
+
+function restructureHeadline(rawTitle: string, categorySlug: string): string {
+  const transformed = applyLexicalTransform(rawTitle);
+  const colonIdx = transformed.indexOf(':');
+  let restructured = transformed;
+
+  if (colonIdx > 8 && colonIdx < transformed.length - 12) {
+    const left = transformed.slice(0, colonIdx).trim();
+    const right = transformed.slice(colonIdx + 1).trim();
+    restructured = `${right.charAt(0).toUpperCase()}${right.slice(1)} — ${left}`;
+  } else if (transformed.toLowerCase() === rawTitle.trim().toLowerCase()) {
+    const deskLabel = CATEGORY_LEAD_MAP[categorySlug] || 'Market Desk';
+    restructured = `${deskLabel}: ${transformed}`;
+  }
+
+  return restructured.slice(0, 145).trim();
+}
+
+function localEditorialRewrite(story: ScrapedStory): RewrittenStoryResult {
+  const rewrittenTitle = restructureHeadline(story.title, story.categorySlug);
+  const rawParagraphs = stripTags(story.content)
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 25);
+
+  const rewrittenSummaryBase = applyLexicalTransform(
+    story.shortDescription || rawParagraphs[0] || story.title
+  );
+  const shortDescription =
+    rewrittenSummaryBase.length > 220
+      ? `${rewrittenSummaryBase.slice(0, 217).trim()}...`
+      : rewrittenSummaryBase;
+
+  const transformedSentences = rawParagraphs
+    .slice(0, 8)
+    .map((s) => applyLexicalTransform(s));
+
+  const bodyBlocks: string[] = [];
+  bodyBlocks.push(
+    `<p>${shortDescription}</p>`
+  );
+
+  if (transformedSentences.length >= 2) {
+    bodyBlocks.push(
+      `<p>${transformedSentences.slice(0, 3).join(' ')}</p>`
+    );
+  } else {
+    bodyBlocks.push(
+      `<p>Fresh sector intelligence indicates evolving momentum across regional land parcels, urban transit infrastructure, and institutional capital allocations.</p>`
+    );
+  }
+
+  bodyBlocks.push('<h2>Key Market Takeaways</h2>');
+  bodyBlocks.push(
+    `<ul>
+      <li><strong>Sector Lens:</strong> Tracked under ${CATEGORY_LEAD_MAP[story.categorySlug] || 'Market Desk'} with primary reporting signals from ${story.sourceName}.</li>
+      <li><strong>Editorial Summary:</strong> ${shortDescription}</li>
+      <li><strong>Stakeholder Impact:</strong> Developers, institutional buyers, and urban regulators continue adjusting deployment timelines around compliance and yield fundamentals.</li>
+    </ul>`
+  );
+
+  if (transformedSentences.length > 3) {
+    bodyBlocks.push('<h2>Broader Industry Context</h2>');
+    bodyBlocks.push(`<p>${transformedSentences.slice(3).join(' ')}</p>`);
+  }
+
+  const content = sanitizeEditorialHtml(bodyBlocks.join('\n'));
+  const wordCount = stripTags(content).split(/\s+/).filter(Boolean).length;
+  const readingTime = Math.max(2, Math.ceil(wordCount / 185));
+
+  return {
+    title: rewrittenTitle,
+    shortDescription,
+    content,
+    seoTitle: `${rewrittenTitle} | Nesture Journal`.slice(0, 70),
+    seoDescription: shortDescription.slice(0, 158),
+    imageAlt: `${rewrittenTitle} — Nesture Journal`,
+    readingTime,
+    engine: 'ts-editorial-rewriter',
+  };
+}
+
+export async function rewriteScrapedStoryToUnique(story: ScrapedStory): Promise<RewrittenStoryResult> {
+  const pythonUrl = process.env.PYTHON_AI_ENGINE_URL || 'http://127.0.0.1:8000';
+  const apiKey = process.env.AI_ENGINE_API_KEY || '';
+
+  try {
+    const res = await fetch(`${pythonUrl}/api/v1/editorial/rewrite-article`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(apiKey ? { 'x-api-key': apiKey } : {}),
+      },
+      body: JSON.stringify({
+        raw_title: story.title,
+        raw_summary: story.shortDescription,
+        raw_content: story.content,
+        source_name: story.sourceName,
+        source_url: story.sourceUrl,
+        category_name: CATEGORY_LEAD_MAP[story.categorySlug] || 'Property Market Trends',
+        country_name: 'India',
+        country_code: 'IN',
+      }),
+      signal: AbortSignal.timeout(3500),
+      cache: 'no-store',
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.title && data.title.trim().toLowerCase() !== story.title.trim().toLowerCase() && data?.content) {
+        return {
+          title: String(data.title).trim(),
+          shortDescription: String(data.shortDescription || story.shortDescription).trim(),
+          content: sanitizeEditorialHtml(String(data.content)),
+          seoTitle: String(data.seoTitle || `${data.title} | Nesture Journal`).slice(0, 70),
+          seoDescription: String(data.seoDescription || data.shortDescription || story.shortDescription).slice(0, 158),
+          imageAlt: String(data.imageAlt || `${data.title} — Nesture Journal`),
+          readingTime: Math.max(2, Number(data.readingTime) || 4),
+          engine: 'python-ai-engine',
+        };
+      }
+    }
+  } catch {
+    // Seamless fallback to deterministic TypeScript editorial rewriter
+  }
+
+  return localEditorialRewrite(story);
+}
+
 export function classifyCategory(title: string, content: string, defaultCat = 'general'): string {
   const text = `${title} ${content}`.toLowerCase();
 
@@ -179,20 +490,17 @@ export function parseRssXml(xml: string, sourceName: string, defaultCategory: st
   const stories: ScrapedStory[] = [];
   const cleanXml = xml.replace(/\r\n/g, '\n');
 
-  // Match items or entries
   const itemRegex = /<(?:item|entry)[\s>](.*?)<\/(?:item|entry)>/gs;
   let match: RegExpExecArray | null;
 
   while ((match = itemRegex.exec(cleanXml)) !== null) {
     const itemBlock = match[1];
 
-    // Title
     const titleMatch = /<title[^>]*>(?:<!\[CDATA\[(.*?)\]\]>|(.*?))<\/title>/s.exec(itemBlock);
     const rawTitle = titleMatch ? (titleMatch[1] || titleMatch[2] || '') : '';
     const title = decodeHtmlEntities(stripTags(rawTitle)).trim();
     if (!title || title.length < 8) continue;
 
-    // Link
     let link = '';
     const linkMatch = /<link[^>]*>(?:<!\[CDATA\[(.*?)\]\]>|(.*?))<\/link>/s.exec(itemBlock);
     if (linkMatch) {
@@ -203,7 +511,6 @@ export function parseRssXml(xml: string, sourceName: string, defaultCategory: st
     }
     if (!link) continue;
 
-    // Description & Content
     let description = '';
     const descMatch = /<description[^>]*>(?:<!\[CDATA\[(.*?)\]\]>|(.*?))<\/description>/s.exec(itemBlock);
     if (descMatch) {
@@ -223,7 +530,6 @@ export function parseRssXml(xml: string, sourceName: string, defaultCategory: st
       }
     }
 
-    // Image Extraction
     let image = '';
     const mediaMatch = /<media:content[^>]+url=["']([^"']+)["']/i.exec(itemBlock);
     if (mediaMatch && mediaMatch[1]) {
@@ -240,12 +546,10 @@ export function parseRssXml(xml: string, sourceName: string, defaultCategory: st
       }
     }
 
-    // Upgrade WordPress small thumbnails (-150x150, -300x200) to full-res HD image URL
     if (image) {
       image = image.replace(/-\d{2,4}x\d{2,4}(?=\.(?:jpg|jpeg|png|webp)(?:\?|$))/i, '');
     }
 
-    // PubDate
     let pubDate: Date | undefined;
     const dateMatch = /<(?:pubDate|published|updated)>(.*?)<\/(?:pubDate|published|updated)>/i.exec(itemBlock);
     if (dateMatch) {
@@ -254,21 +558,17 @@ export function parseRssXml(xml: string, sourceName: string, defaultCategory: st
       } catch {}
     }
 
-    // Category classification
     const catSlug = classifyCategory(title, description + ' ' + fullContent, defaultCategory);
 
-    // If image is missing or non-http, assign category backup
     if (!image || !image.startsWith('http')) {
       const backups = CATEGORY_BACKUP_IMAGES[catSlug] || CATEGORY_BACKUP_IMAGES['general'];
       image = backups[Math.floor(Math.random() * backups.length)];
     }
 
-    // Clean description to a punchy editorial summary
     const cleanSummary = description
       ? description.slice(0, 240) + (description.length > 240 ? '...' : '')
-      : `${title}. Full breaking coverage and market intelligence compiled by Nesture Journal's worldwide editorial desk.`;
+      : `${title}. Market intelligence compiled by Nesture Journal's editorial desk.`;
 
-    // Wrap formatted content
     const paragraphs = fullContent
       .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
       .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '')
@@ -280,7 +580,7 @@ export function parseRssXml(xml: string, sourceName: string, defaultCategory: st
 
     const formattedContent = paragraphs.length > 80
       ? paragraphs
-      : `<p>${cleanSummary}</p><p>The global real estate market continues to demonstrate sector resilience as institutional capital flows, regulatory frameworks, and urban infrastructure projects reshape property dynamics.</p><p>For in-depth market data, zoning analytics, and verified source documents, refer to the original source dispatch below.</p>`;
+      : `<p>${cleanSummary}</p>`;
 
     stories.push({
       title,
@@ -319,7 +619,6 @@ export async function scrapeWorldwideFeeds(): Promise<{
   const insertedArticles: any[] = [];
   const sourcesReport: { name: string; status: string; fetched: number; inserted: number }[] = [];
 
-  // 1. Ensure all 8 default Categories exist in DB (critical for fresh Vercel DB!)
   let categories = await prisma.category.findMany({ select: { id: true, slug: true } });
   const existingSlugs = new Set(categories.map((c) => c.slug));
   const missingCategories = DEFAULT_CATEGORIES.filter((c) => !existingSlugs.has(c.slug));
@@ -336,7 +635,6 @@ export async function scrapeWorldwideFeeds(): Promise<{
   const categoryMap = new Map<string, string>();
   categories.forEach((c) => categoryMap.set(c.slug, c.id));
 
-  // Default author: "Director" / editorial board
   let defaultAuthor = await prisma.author.findFirst({
     where: { slug: 'editorial-board' },
   });
@@ -353,7 +651,6 @@ export async function scrapeWorldwideFeeds(): Promise<{
     });
   }
 
-  // 2. Fetch all feeds in parallel (fast for Vercel 10s serverless timeout)
   const feedResults = await Promise.all(
     WORLDWIDE_FEEDS.map(async (feed) => {
       let fetched = 0;
@@ -378,48 +675,64 @@ export async function scrapeWorldwideFeeds(): Promise<{
         const stories = parseRssXml(xml, feed.name, feed.defaultCategory);
         fetched = stories.length;
 
-        // Ingest stories into DB
         for (const story of stories.slice(0, 6)) {
-          const baseSlug = slugify(story.title);
-          if (!baseSlug) continue;
+          const rawBaseSlug = slugify(story.title);
+          if (!rawBaseSlug) continue;
 
           const existing = await prisma.article.findFirst({
             where: {
               OR: [
                 { sourceUrl: story.sourceUrl },
-                { slug: { startsWith: baseSlug.slice(0, 30) } },
+                { originalSourceTitle: story.title },
                 { title: story.title },
               ],
             },
+            select: { id: true },
           });
 
           if (existing) continue;
+
+          const rewritten = await rewriteScrapedStoryToUnique(story);
+          const rewrittenSlug = slugify(rewritten.title) || rawBaseSlug;
+
+          const existingRewritten = await prisma.article.findFirst({
+            where: {
+              OR: [
+                { title: rewritten.title },
+                { slug: { startsWith: rewrittenSlug.slice(0, 35) } },
+              ],
+            },
+            select: { id: true },
+          });
+
+          if (existingRewritten) continue;
 
           const targetSlug = categoryMap.has(story.categorySlug) ? story.categorySlug : 'general';
           const categoryId = categoryMap.get(targetSlug) || categories[0]?.id;
           if (!categoryId) continue;
 
-          const uniqueSlug = `${baseSlug.slice(0, 70)}-${Math.random().toString(36).slice(2, 6)}`;
-          const wordCount = story.content.split(/\s+/).length;
-          const readingTime = Math.max(2, Math.ceil(wordCount / 200));
+          const uniqueSlug = `${rewrittenSlug.slice(0, 70)}-${Math.random().toString(36).slice(2, 6)}`;
 
           const created = await prisma.article.create({
             data: {
-              title: story.title,
+              title: rewritten.title,
               slug: uniqueSlug,
-              shortDescription: story.shortDescription,
-              content: story.content,
+              shortDescription: rewritten.shortDescription,
+              content: rewritten.content,
               featuredImage: story.featuredImage,
-              imageAlt: `${story.title} - Nesture Journal News`,
+              imageAlt: rewritten.imageAlt,
               categoryId,
               authorId: defaultAuthor.id,
               status: 'DRAFT',
-              readingTime,
+              readingTime: rewritten.readingTime,
               sourceName: story.sourceName,
               sourceUrl: story.sourceUrl,
-              sourceAttribution: `Reported by ${story.sourceName}. Curated by Nesture Editorial Intelligence.`,
-              seoTitle: `${story.title} | Nesture Journal`,
-              seoDescription: story.shortDescription,
+              originalSourceTitle: story.title,
+              originalSourceContent: stripTags(story.content).slice(0, 4000),
+              sourceAttribution: `Reported by ${story.sourceName}. Rewritten & verified by Nesture Editorial Intelligence.`,
+              seoTitle: rewritten.seoTitle,
+              seoDescription: rewritten.seoDescription,
+              isAiGenerated: true,
               isDeleted: false,
               isFeatured: false,
               isBreaking: false,
@@ -450,7 +763,7 @@ export async function scrapeWorldwideFeeds(): Promise<{
               name: feed.name,
               url: feed.url,
               category: feed.defaultCategory,
-              description: `${feed.region} real estate news feed.`,
+              description: feed.description || `${feed.region} real estate news feed.`,
               lastSyncAt: new Date(),
               articleCount: inserted,
             },

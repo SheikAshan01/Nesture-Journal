@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useTheme } from '@/components/common/ThemeProvider';
 import { getCategoryColor } from '@/lib/theme';
@@ -14,6 +14,7 @@ import {
   Laptop,
   Construction,
   LayoutGrid,
+  ArrowUpRight,
 } from 'lucide-react';
 
 const CATEGORIES = [
@@ -56,7 +57,7 @@ const CATEGORIES = [
   {
     name: 'Development',
     slug: 'development',
-    subtext: 'Projects, Infrastructure & Growth',
+    subtext: 'Projects, Infra & Corridors',
     icon: Construction,
   },
   {
@@ -70,6 +71,25 @@ const CATEGORIES = [
 export default function CategoryRibbon() {
   const { theme } = useTheme();
   const dragBaseRef = useRef({ height: 96 });
+  const [sectorCounts, setSectorCounts] = useState<Record<string, number>>({});
+  const [countsLoaded, setCountsLoaded] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/articles?status=PUBLISHED&limit=1000', { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((data) => {
+        if (Array.isArray(data?.articles)) {
+          const counts: Record<string, number> = {};
+          for (const art of data.articles) {
+            const slug = (art?.category?.slug || 'general').toLowerCase();
+            counts[slug] = (counts[slug] || 0) + 1;
+          }
+          setSectorCounts(counts);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setCountsLoaded(true));
+  }, []);
 
   const orderedCategories = React.useMemo(() => {
     if (!theme?.categoryOrder || !Array.isArray(theme.categoryOrder)) return CATEGORIES;
@@ -118,6 +138,8 @@ export default function CategoryRibbon() {
         {orderedCategories.map((cat) => {
           const Icon = cat.icon;
           const catColor = getCategoryColor(cat.slug, theme?.categoryColors);
+          const count = sectorCounts[cat.slug.toLowerCase()] ?? 0;
+
           return (
             <Link
               key={cat.slug}
@@ -126,18 +148,47 @@ export default function CategoryRibbon() {
                 borderRadius: theme?.borderRadius || '12px',
                 minHeight: `${cardHeightNum}px`,
               }}
-              className="group bg-white hover:bg-slate-50 border border-editorialBorder hover:border-slate-300 p-2.5 sm:p-3 transition duration-300 flex flex-col justify-between shadow-xs card-hover-modern"
+              className="group bg-white hover:bg-softBg border border-editorialBorder hover:border-emerald-brand/50 p-2.5 sm:p-3 transition-all duration-300 flex flex-col justify-between shadow-xs card-hover-modern min-w-0"
             >
-              <div style={{ color: catColor }} className="mb-1.5 sm:mb-2">
-                <Icon size={18} className="sm:w-5 sm:h-5 stroke-[1.75]" />
-              </div>
-              <div className="min-w-0">
-                <h4
-                  style={{ color: '#14202A' }}
-                  className="font-serif font-bold text-xs sm:text-[13px] group-hover:opacity-80 transition leading-tight truncate"
+              {/* Top Row: Tinted Icon Badge + Live Published Article Count */}
+              <div className="flex items-center justify-between gap-1.5 mb-2 min-w-0">
+                <div
+                  style={{
+                    color: catColor,
+                    backgroundColor: `${catColor}14`,
+                    borderColor: `${catColor}30`,
+                  }}
+                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg border flex items-center justify-center flex-shrink-0 transition-transform duration-300 group-hover:scale-105"
                 >
-                  {cat.name}
-                </h4>
+                  <Icon size={15} className="sm:w-4 sm:h-4 stroke-[1.85]" />
+                </div>
+
+                <span
+                  title={`${count} published articles in ${cat.name}`}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-softBg border border-editorialBorder text-[9px] sm:text-[10px] font-mono font-bold text-editorialText-primary tabular-nums flex-shrink-0 group-hover:border-emerald-brand/40 group-hover:bg-emerald-light/60 transition"
+                >
+                  <span
+                    style={{ backgroundColor: catColor }}
+                    className="w-1.5 h-1.5 rounded-full flex-shrink-0"
+                  />
+                  <span>{countsLoaded ? count : '·'}</span>
+                  <span className="text-[8px] font-sans font-medium text-editorialText-secondary hidden xl:inline">
+                    {count === 1 ? 'story' : 'live'}
+                  </span>
+                </span>
+              </div>
+
+              {/* Bottom Row: Title + Micro-Summary */}
+              <div className="min-w-0">
+                <div className="flex items-center justify-between gap-1 min-w-0">
+                  <h4 className="font-serif font-bold text-xs sm:text-[13px] text-editorialText-primary group-hover:text-emerald-brand transition leading-tight truncate">
+                    {cat.name}
+                  </h4>
+                  <ArrowUpRight
+                    size={12}
+                    className="text-emerald-brand opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
+                  />
+                </div>
                 <p className="text-[9px] sm:text-[10px] text-editorialText-secondary mt-0.5 line-clamp-1 leading-snug">
                   {cat.subtext}
                 </p>

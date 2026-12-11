@@ -395,10 +395,31 @@ async function runScrapeCycle() {
   }
 }
 
-// Run immediately on start
-runScrapeCycle();
+// Guard against running alongside Python AI Engine
+const fs = require('fs');
+const path = require('path');
+let usePythonEngine = process.env.USE_PYTHON_AI_ENGINE === 'true';
+if (!usePythonEngine) {
+  try {
+    const envPath = path.resolve(__dirname, '../.env');
+    if (fs.existsSync(envPath)) {
+      const envContent = fs.readFileSync(envPath, 'utf8');
+      if (/^USE_PYTHON_AI_ENGINE\s*=\s*"?true"?/m.test(envContent)) {
+        usePythonEngine = true;
+      }
+    }
+  } catch {}
+}
 
-// Schedule every 10 minutes (600,000 ms)
-const TEN_MINUTES_MS = 10 * 60 * 1000;
-setInterval(runScrapeCycle, TEN_MINUTES_MS);
-console.log(`[AUTO-SCRAPER] Background daemon active. Scheduled every 10 minutes (${TEN_MINUTES_MS}ms).`);
+if (usePythonEngine) {
+  console.log('[AUTO-SCRAPER] Legacy Node daemon disabled because USE_PYTHON_AI_ENGINE=true. Exiting cleanly.');
+  prisma.$disconnect().finally(() => process.exit(0));
+} else {
+  // Run immediately on start
+  runScrapeCycle();
+
+  // Schedule every 5 minutes (300,000 ms)
+  const FIVE_MINUTES_MS = 5 * 60 * 1000;
+  setInterval(runScrapeCycle, FIVE_MINUTES_MS);
+  console.log(`[AUTO-SCRAPER] Background daemon active. Scheduled every 5 minutes (${FIVE_MINUTES_MS}ms).`);
+}

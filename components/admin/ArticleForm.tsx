@@ -106,6 +106,12 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
   const [isTrending, setIsTrending] = useState(initialData?.isTrending || false);
   const [isBreaking, setIsBreaking] = useState(initialData?.isBreaking || false);
 
+  // Geographic Location Classification (Country -> State/Province -> District/City)
+  const [countryCode, setCountryCode] = useState((initialData?.countryCode || 'IN').toUpperCase());
+  const [stateName, setStateName] = useState(initialData?.stateName || '');
+  const [districtName, setDistrictName] = useState(initialData?.districtName || '');
+  const [geoCountries, setGeoCountries] = useState<any[]>([]);
+
   // Editor State
   const editorRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -134,13 +140,19 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
-  // Fetch categories
+  // Fetch categories & geographic hierarchy
   useEffect(() => {
     fetch('/api/categories')
       .then((res) => res.json())
       .then((data) => {
         setCategories(data.categories || []);
       });
+    fetch('/api/geo/hierarchy?scope=all')
+      .then((res) => res.json())
+      .then((data) => {
+        setGeoCountries(data.countries || []);
+      })
+      .catch(() => {});
   }, []);
 
   // Initialize visual editor content
@@ -303,6 +315,12 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
       isFeatured,
       isTrending,
       isBreaking,
+      countryCode: countryCode || 'IN',
+      stateName: stateName || null,
+      districtName: districtName || null,
+      continent:
+        geoCountries.find((c) => c.iso2 === (countryCode || 'IN'))?.continent ||
+        ((countryCode || 'IN') === 'IN' ? 'Asia' : 'Global'),
       sourceName: sourceName || null,
       sourceUrl: sourceUrl || null,
       sourceAttribution: sourceName ? `${sourceName} Editorial` : null,
@@ -489,6 +507,97 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
           </div>
         </div>
 
+        {/* GEOGRAPHY HIERARCHY: Country -> State/Region -> District/City */}
+        {(() => {
+          const activeCountryObj = geoCountries.find((c) => c.iso2 === countryCode);
+          const availableStates: any[] = activeCountryObj?.states || [];
+          const activeStateObj = availableStates.find((s) => s.name === stateName);
+          const availableDistricts: any[] = activeStateObj?.districts || [];
+
+          return (
+            <div className="p-4 rounded-xl bg-emerald-50/50 border border-emerald-200/80 space-y-3">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <span className="text-xs font-extrabold text-[#1C1E21]">
+                  Geographic Storage Location (India &amp; Overseas Hierarchy)
+                </span>
+                <span className="text-[11px] font-mono text-[#008F5A] font-semibold">
+                  {activeCountryObj?.name || countryCode} {stateName ? `› ${stateName}` : ''} {districtName ? `› ${districtName}` : ''}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Country (India / Overseas)
+                  </label>
+                  <select
+                    value={countryCode}
+                    onChange={(e) => {
+                      setCountryCode(e.target.value);
+                      setStateName('');
+                      setDistrictName('');
+                    }}
+                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#1877F2]"
+                  >
+                    <option value="IN">India (IN)</option>
+                    {geoCountries
+                      .filter((c) => c.iso2 !== 'IN')
+                      .map((c) => (
+                        <option key={c.iso2} value={c.iso2}>
+                          {c.name} ({c.iso2})
+                        </option>
+                      ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    State / UT / Province
+                  </label>
+                  <select
+                    value={stateName}
+                    onChange={(e) => {
+                      setStateName(e.target.value);
+                      setDistrictName('');
+                    }}
+                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#1877F2]"
+                  >
+                    <option value="">-- Select State / Region --</option>
+                    {availableStates.map((s) => (
+                      <option key={s.name} value={s.name}>
+                        {s.name}
+                      </option>
+                    ))}
+                    {stateName && !availableStates.some((s) => s.name === stateName) && (
+                      <option value={stateName}>{stateName}</option>
+                    )}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    District / City
+                  </label>
+                  <select
+                    value={districtName}
+                    onChange={(e) => setDistrictName(e.target.value)}
+                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#1877F2]"
+                  >
+                    <option value="">-- Select District / City --</option>
+                    {availableDistricts.map((d) => (
+                      <option key={d.name} value={d.name}>
+                        {d.name}
+                      </option>
+                    ))}
+                    {districtName && !availableDistricts.some((d) => d.name === districtName) && (
+                      <option value={districtName}>{districtName}</option>
+                    )}
+                  </select>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
         {/* ROW 3: Publish Status | Choose Image (with Gallery Upload) */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div>
@@ -603,7 +712,7 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
            ROW 6: TRUE MS WORD STYLE VISUAL WYSIWYG DOCUMENT EDITOR
            ========================================================================= */}
         <div className="space-y-2">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center space-x-2">
               <label className="block text-xs font-bold text-[#1C1E21]">
                 Body (H2/H3/H4 only) • MS Word Style Visual Editor

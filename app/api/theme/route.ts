@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import prisma from '@/lib/db';
-import { DEFAULT_THEME } from '@/lib/theme';
+import { DEFAULT_THEME, normalizeTheme } from '@/lib/theme';
+import { requireApiAuth, safeServerError } from '@/lib/security/api-helpers';
+import { logAuditEvent } from '@/lib/auth/audit';
+import { getClientIp } from '@/lib/security/rate-limit';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -16,7 +19,7 @@ export async function GET() {
     if (settings?.themeConfig) {
       try {
         const parsed = JSON.parse(settings.themeConfig);
-        theme = { ...DEFAULT_THEME, ...parsed };
+        theme = normalizeTheme(parsed);
       } catch {
         // fallback to default if malformed
       }
@@ -30,7 +33,7 @@ export async function GET() {
         },
       }
     );
-  } catch (err: any) {
+  } catch (err) {
     console.error('Error fetching theme:', err);
     return NextResponse.json(
       { theme: DEFAULT_THEME, source: 'fallback' },
@@ -43,19 +46,20 @@ export async function GET() {
   }
 }
 
-export async function PUT(req: NextRequest) {
+async function handleThemeUpdate(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { theme } = body;
+    const auth = await requireApiAuth({ permission: 'settings:manage' });
+    if (auth.errorResponse) return auth.errorResponse;
 
-    if (!theme) {
+    const body = await req.json().catch(() => null);
+    const theme = body?.theme;
+
+    if (!theme || typeof theme !== 'object') {
       return NextResponse.json({ error: 'Missing theme data' }, { status: 400 });
     }
 
-    // Merge with defaults to ensure all required fields are present
     const updatedTheme = {
-      ...DEFAULT_THEME,
-      ...theme,
+      ...normalizeTheme(theme),
       updatedAt: new Date().toISOString(),
     };
 
@@ -72,10 +76,19 @@ export async function PUT(req: NextRequest) {
       },
     });
 
-    // Invalidate Next.js cache so the live site reflects updates immediately
+    await logAuditEvent({
+      userId: auth.user.id,
+      action: 'THEME_UPDATE',
+      entityType: 'SiteSettings',
+      entityId: 'default',
+      ipAddress: getClientIp(req),
+    });
+
     try {
       revalidatePath('/', 'layout');
       revalidatePath('/');
+      revalidatePath('/articles');
+      revalidatePath('/admin');
     } catch (e) {
       console.warn('Revalidation notice:', e);
     }
@@ -92,8 +105,16 @@ export async function PUT(req: NextRequest) {
         },
       }
     );
-  } catch (err: any) {
+  } catch (err) {
     console.error('Error saving theme:', err);
-    return NextResponse.json({ error: 'Failed to update theme configuration' }, { status: 500 });
+    return safeServerError('Failed to update theme configuration');
   }
+}
+
+export async function PUT(req: NextRequest) {
+  return handleThemeUpdate(req);
+}
+
+export async function POST(req: NextRequest) {
+  return handleThemeUpdate(req);
 }

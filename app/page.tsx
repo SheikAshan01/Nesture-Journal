@@ -17,7 +17,7 @@ export default function HomePage() {
       {/* 1. Header Navigation */}
       <Header />
 
-      <main className="flex-1 pb-12">
+      <main className="flex-1 pb-12 overflow-x-clip">
         {/* 2. Realty Stocks Ticker */}
         <RealtyStocksTicker />
 
@@ -27,7 +27,7 @@ export default function HomePage() {
         {/* 4. Hero Section (Slider + 3 Stacked Cards) */}
         <HeroSection />
 
-        {/* 5. Category Navigation Ribbon (8 Cards) */}
+        {/* 5. Category Navigation Ribbon (8 Cards with Live Sector Counts) */}
         <CategoryRibbon />
 
         {/* 6. Sector Spotlight & Multi-Category Intelligence Hub */}
@@ -37,7 +37,7 @@ export default function HomePage() {
         <LatestInsightsSection />
       </main>
 
-      {/* 7. Footer */}
+      {/* 8. Footer */}
       <Footer />
     </>
   );

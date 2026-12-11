@@ -1,15 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { prisma } from '@/lib/db';
-import { getCurrentUser } from '@/lib/auth/session';
+import { requireApiAuth, safeServerError } from '@/lib/security/api-helpers';
+import { logAuditEvent } from '@/lib/auth/audit';
+import { getClientIp } from '@/lib/security/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(request: NextRequest) {
+const TrashActionSchema = z.object({
+  articleId: z.string().trim().min(1).max(100),
+  action: z.enum(['restore', 'soft_delete']),
+});
+
+export async function GET() {
   try {
-    const sessionUser = await getCurrentUser();
-    if (!sessionUser) {
-      return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
-    }
+    const auth = await requireApiAuth({ permission: ['article:edit', 'article:delete'] });
+    if (auth.errorResponse) return auth.errorResponse;
 
     const deletedArticles = await prisma.article.findMany({
       where: { isDeleted: true },
@@ -21,64 +27,78 @@ export async function GET(request: NextRequest) {
     });
 
     return NextResponse.json({ articles: deletedArticles });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error fetching trashed articles:', error);
-    return NextResponse.json({ error: 'Failed to fetch trashed articles.' }, { status: 500 });
+    return safeServerError('Failed to fetch trashed articles.');
   }
 }
 
-// Restore article
 export async function POST(request: NextRequest) {
   try {
-    const sessionUser = await getCurrentUser();
-    if (!sessionUser) {
-      return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
+    const auth = await requireApiAuth({ permission: 'article:delete' });
+    if (auth.errorResponse) return auth.errorResponse;
+
+    const body = await request.json().catch(() => null);
+    const parsed = TrashActionSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Valid articleId and action are required.' }, { status: 400 });
     }
 
-    const { articleId, action } = await request.json();
-
-    if (!articleId) {
-      return NextResponse.json({ error: 'Article ID required.' }, { status: 400 });
-    }
+    const { articleId, action } = parsed.data;
 
     if (action === 'restore') {
       const restored = await prisma.article.update({
         where: { id: articleId },
         data: { isDeleted: false },
       });
+      await logAuditEvent({
+        userId: auth.user.id,
+        action: 'ARTICLE_RESTORE',
+        entityType: 'Article',
+        entityId: articleId,
+        ipAddress: getClientIp(request),
+      });
       return NextResponse.json({ success: true, article: restored });
     }
 
-    if (action === 'soft_delete') {
-      const trashed = await prisma.article.update({
-        where: { id: articleId },
-        data: { isDeleted: true },
-      });
-      return NextResponse.json({ success: true, article: trashed });
-    }
-
-    return NextResponse.json({ error: 'Invalid action.' }, { status: 400 });
-  } catch (error: any) {
+    const trashed = await prisma.article.update({
+      where: { id: articleId },
+      data: { isDeleted: true },
+    });
+    await logAuditEvent({
+      userId: auth.user.id,
+      action: 'ARTICLE_SOFT_DELETE',
+      entityType: 'Article',
+      entityId: articleId,
+      ipAddress: getClientIp(request),
+    });
+    return NextResponse.json({ success: true, article: trashed });
+  } catch (error) {
     console.error('Error in article trash action:', error);
-    return NextResponse.json({ error: 'Operation failed.' }, { status: 500 });
+    return safeServerError('Operation failed.');
   }
 }
 
-// Permanent delete
 export async function DELETE(request: NextRequest) {
   try {
-    const sessionUser = await getCurrentUser();
-    if (!sessionUser) {
-      return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
-    }
+    const auth = await requireApiAuth({ permission: 'article:delete' });
+    if (auth.errorResponse) return auth.errorResponse;
 
     const { searchParams } = new URL(request.url);
     const articleId = searchParams.get('id');
     const emptyAll = searchParams.get('emptyAll');
 
     if (emptyAll === 'true') {
-      await prisma.article.deleteMany({
+      const result = await prisma.article.deleteMany({
         where: { isDeleted: true },
+      });
+      await logAuditEvent({
+        userId: auth.user.id,
+        action: 'ARTICLE_TRASH_PURGE_ALL',
+        entityType: 'Article',
+        entityId: 'TRASH',
+        details: { deletedCount: result.count },
+        ipAddress: getClientIp(request),
       });
       return NextResponse.json({ success: true, message: 'All deleted articles permanently purged.' });
     }
@@ -90,10 +110,17 @@ export async function DELETE(request: NextRequest) {
     await prisma.article.delete({
       where: { id: articleId },
     });
+    await logAuditEvent({
+      userId: auth.user.id,
+      action: 'ARTICLE_PERMANENT_DELETE',
+      entityType: 'Article',
+      entityId: articleId,
+      ipAddress: getClientIp(request),
+    });
 
     return NextResponse.json({ success: true, message: 'Article permanently deleted.' });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error permanently deleting article:', error);
-    return NextResponse.json({ error: 'Permanent deletion failed.' }, { status: 500 });
+    return safeServerError('Permanent deletion failed.');
   }
 }

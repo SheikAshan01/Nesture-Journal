@@ -1,17 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCurrentUser, hasPermission } from '@/lib/auth/session';
 import { deleteMedia } from '@/lib/media/storage';
 import { logAuditEvent } from '@/lib/auth/audit';
+import { requireApiAuth, safeServerError } from '@/lib/security/api-helpers';
+import { getClientIp } from '@/lib/security/rate-limit';
 
 export async function DELETE(
   req: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
-    const user = await getCurrentUser();
-    if (!user || !hasPermission(user, 'media:manage')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const auth = await requireApiAuth({ permission: ['media:upload', 'media:manage'] });
+    if (auth.errorResponse) return auth.errorResponse;
 
     const { id } = params;
     const success = await deleteMedia(id);
@@ -21,15 +20,16 @@ export async function DELETE(
     }
 
     await logAuditEvent({
-      userId: user.id,
+      userId: auth.user.id,
       action: 'MEDIA_DELETE',
       entityType: 'ArticleImage',
       entityId: id,
+      ipAddress: getClientIp(req),
     });
 
     return NextResponse.json({ success: true, message: 'Media deleted successfully' });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Delete media error:', error);
-    return NextResponse.json({ error: 'Failed to delete media' }, { status: 500 });
+    return safeServerError('Failed to delete media');
   }
 }

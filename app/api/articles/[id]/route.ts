@@ -4,6 +4,10 @@ import prisma from '@/lib/db';
 import { getCurrentUser, hasPermission } from '@/lib/auth/session';
 import { calculateReadingTime } from '@/lib/content-engine/rule-engine';
 import { logAuditEvent } from '@/lib/auth/audit';
+import { sanitizeEditorialHtml } from '@/lib/security/sanitize';
+import { validateExternalHttpUrl } from '@/lib/security/ssrf';
+import { safeServerError } from '@/lib/security/api-helpers';
+import { getClientIp } from '@/lib/security/rate-limit';
 
 export async function GET(
   req: NextRequest,
@@ -29,10 +33,17 @@ export async function GET(
       return NextResponse.json({ error: 'Article not found' }, { status: 404 });
     }
 
+    if (article.isDeleted || article.status !== 'PUBLISHED') {
+      const user = await getCurrentUser();
+      if (!user) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      }
+    }
+
     return NextResponse.json({ article });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Fetch article by id error:', error);
-    return NextResponse.json({ error: 'Failed to retrieve article' }, { status: 500 });
+    return safeServerError('Failed to retrieve article');
   }
 }
 
@@ -51,14 +62,38 @@ export async function PUT(
     }
 
     const { id } = params;
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
+    }
+
+    if (body.sourceUrl) {
+      const srcCheck = validateExternalHttpUrl(String(body.sourceUrl));
+      if (!srcCheck.valid) {
+        return NextResponse.json({ error: `Invalid sourceUrl: ${srcCheck.reason}` }, { status: 400 });
+      }
+    }
+    if (body.featuredImage) {
+      const imgCheck = validateExternalHttpUrl(String(body.featuredImage), { allowRelativePath: true });
+      if (!imgCheck.valid) {
+        return NextResponse.json({ error: `Invalid featuredImage URL: ${imgCheck.reason}` }, { status: 400 });
+      }
+    }
+    if (body.canonicalUrl) {
+      const canonCheck = validateExternalHttpUrl(String(body.canonicalUrl), { allowRelativePath: true });
+      if (!canonCheck.valid) {
+        return NextResponse.json({ error: `Invalid canonicalUrl: ${canonCheck.reason}` }, { status: 400 });
+      }
+    }
 
     const existing = await prisma.article.findUnique({ where: { id } });
     if (!existing) {
       return NextResponse.json({ error: 'Article not found' }, { status: 404 });
     }
 
-    const readingTime = body.content ? calculateReadingTime(body.content) : existing.readingTime;
+    const sanitizedContent =
+      body.content !== undefined ? sanitizeEditorialHtml(String(body.content)) : existing.content;
+    const readingTime = body.content !== undefined ? calculateReadingTime(sanitizedContent) : existing.readingTime;
 
     let publicationDate = existing.publicationDate;
     if (body.status === 'PUBLISHED' && !existing.publicationDate) {
@@ -69,12 +104,43 @@ export async function PUT(
       where: { id },
       data: {
         title: body.title !== undefined ? body.title : existing.title,
+        slug: body.slug !== undefined && body.slug !== existing.slug ? body.slug : existing.slug,
         shortDescription: body.shortDescription !== undefined ? body.shortDescription : existing.shortDescription,
-        content: body.content !== undefined ? body.content : existing.content,
+        content: sanitizedContent,
         featuredImage: body.featuredImage !== undefined ? body.featuredImage : existing.featuredImage,
         imageAlt: body.imageAlt !== undefined ? body.imageAlt : existing.imageAlt,
+        imageAttribution: body.imageAttribution !== undefined ? body.imageAttribution : existing.imageAttribution,
+        imageRightsStatus: body.imageRightsStatus !== undefined ? body.imageRightsStatus : existing.imageRightsStatus,
+        imageStatus:
+          body.imageStatus !== undefined
+            ? body.imageStatus
+            : body.featuredImage !== undefined
+            ? body.featuredImage
+              ? 'APPROVED_ORIGINAL'
+              : 'PLACEHOLDER'
+            : existing.imageStatus,
         categoryId: body.categoryId || existing.categoryId,
         subcategoryId: body.subcategoryId !== undefined ? body.subcategoryId : existing.subcategoryId,
+        countryCode:
+          body.countryCode !== undefined
+            ? (body.countryCode || 'IN').toString().trim().toUpperCase()
+            : existing.countryCode,
+        continent:
+          body.continent !== undefined
+            ? body.continent
+            : body.countryCode !== undefined
+            ? (body.countryCode || 'IN').toString().trim().toUpperCase() === 'IN'
+              ? 'Asia'
+              : existing.continent || 'Global'
+            : existing.continent,
+        stateName: body.stateName !== undefined ? (body.stateName ? body.stateName.toString().trim() : null) : existing.stateName,
+        districtName: body.districtName !== undefined ? (body.districtName ? body.districtName.toString().trim() : null) : existing.districtName,
+        editorialReadiness:
+          body.status === 'PUBLISHED'
+            ? 'PUBLISHED'
+            : body.editorialReadiness !== undefined
+            ? body.editorialReadiness
+            : existing.editorialReadiness,
         status: body.status || existing.status,
         readingTime,
         publicationDate,
@@ -88,6 +154,7 @@ export async function PUT(
         sourceName: body.sourceName !== undefined ? body.sourceName : existing.sourceName,
         sourceUrl: body.sourceUrl !== undefined ? body.sourceUrl : existing.sourceUrl,
       },
+      include: { category: true },
     });
 
     if (Array.isArray(body.tagIds)) {
@@ -106,6 +173,7 @@ export async function PUT(
       entityType: 'Article',
       entityId: id,
       details: { title: updated.title, status: updated.status },
+      ipAddress: getClientIp(req),
     });
 
     try {
@@ -119,9 +187,9 @@ export async function PUT(
     }
 
     return NextResponse.json({ success: true, article: updated });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Update article error:', error);
-    return NextResponse.json({ error: error.message || 'Failed to update article' }, { status: 500 });
+    return safeServerError('Failed to update article');
   }
 }
 

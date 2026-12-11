@@ -1,0 +1,216 @@
+{
+  "articles_total": 511,
+  "articles_by_status": {
+    "ARCHIVED": 272,
+    "DRAFT": 165,
+    "PUBLISHED": 74
+  },
+  "articles_by_country": [
+    {
+      "countryCode": "IN",
+      "continent": "Asia",
+      "count": 475
+    },
+    {
+      "countryCode": "US",
+      "continent": "North America",
+      "count": 23
+    },
+    {
+      "countryCode": "GB",
+      "continent": "Europe",
+      "count": 11
+    },
+    {
+      "countryCode": "FR",
+      "continent": "Europe",
+      "count": 1
+    },
+    {
+      "countryCode": "SG",
+      "continent": "Asia",
+      "count": 1
+    }
+  ],
+  "articles_by_priority": [
+    {
+      "priorityLevel": 3,
+      "count": 10
+    },
+    {
+      "priorityLevel": 4,
+      "count": 465
+    },
+    {
+      "priorityLevel": 5,
+      "count": 35
+    },
+    {
+      "priorityLevel": 6,
+      "count": 1
+    }
+  ],
+  "intl_articles_with_indian_district": 0,
+  "india_states": 36,
+  "india_districts_active": 790,
+  "india_districts_inactive": 3,
+  "india_districts_status": {
+    "COVERED": 116,
+    "NO_NEWS_FOUND": 14,
+    "PARTIALLY_COVERED": 660
+  },
+  "india_mappings_total": 17203,
+  "india_mappings_scope": {
+    "DISTRICT": 164,
+    "NATIONAL": 14274,
+    "REGIONAL": 2205,
+    "STATE": 560
+  },
+  "india_sources_total": 109,
+  "india_sources_health": {
+    "HEALTHY": 107,
+    "INVALID_FEED": 1,
+    "DEGRADED": 1
+  },
+  "india_non_healthy": [
+    {
+      "name": "PropNewsTime India",
+      "status": "INVALID_FEED",
+      "http": 200,
+      "err": "HTTP 200 returned 0 valid RSS/Atom items"
+    },
+    {
+      "name": "Garhwal Post",
+      "status": "DEGRADED",
+      "http": 0,
+      "err": "HTTP 0"
+    }
+  ],
+  "ww_countries_total": 243,
+  "ww_countries_continents": {
+    "Africa": 58,
+    "Asia": 51,
+    "South America": 14,
+    "North America": 41,
+    "Europe": 52,
+    "Oceania": 27
+  },
+  "ww_countries_status": {
+    "NEWS_FOUND": 9,
+    "NO_NEWS_FOUND": 5,
+    "SOURCE_FAILED": 3,
+    "SOURCE_RESPONDING": 13,
+    "NOT_MAPPED": 213
+  },
+  "ww_sources_total": 47,
+  "ww_sources_health": {
+    "ROBOTS_BLOCKED": 1,
+    "HEALTHY": 39,
+    "DEGRADED": 5,
+    "INVALID_FEED": 2
+  },
+  "ww_sources_responding_countries": [
+    "Argentina",
+    "Australia",
+    "Brazil",
+    "Canada",
+    "Colombia",
+    "Egypt",
+    "France",
+    "Germany",
+    "Hong Kong",
+    "Israel",
+    "Italy",
+    "Japan",
+    "Kenya",
+    "Malaysia",
+    "Mexico",
+    "Netherlands",
+    "New Zealand",
+    "Nigeria",
+    "Philippines",
+    "Poland",
+    "Singapore",
+    "South Africa",
+    "Spain",
+    "Sweden",
+    "Switzerland",
+    "Thailand",
+    "United Arab Emirates",
+    "United Kingdom",
+    "United States",
+    "Vietnam"
+  ],
+  "ww_sources_failed": [
+    {
+      "name": "Reuters Business",
+      "status": "ROBOTS_BLOCKED",
+      "http": null,
+      "err": null
+    },
+    {
+      "name": "Property Week UK",
+      "status": "INVALID_FEED",
+      "http": 200,
+      "err": "HTTP 200 returned HTML or 0 valid RSS/Atom entries"
+    },
+    {
+      "name": "Business Day SA Property",
+      "status": "DEGRADED",
+      "http": 404,
+      "err": "HTTP 404 / 0 feed entries"
+    },
+    {
+      "name": "Domain Australia",
+      "status": "DEGRADED",
+      "http": 403,
+      "err": "HTTP 403 / 0 feed entries"
+    },
+    {
+      "name": "Straits Times Property",
+      "status": "DEGRADED",
+      "http": 404,
+      "err": "HTTP 404 / 0 feed entries"
+    },
+    {
+      "name": "Gulf News Property",
+      "status": "DEGRADED",
+      "http": 404,
+      "err": "HTTP 404 / 0 feed entries"
+    },
+    {
+      "name": "Arabian Business",
+      "status": "DEGRADED",
+      "http": 403,
+      "err": "HTTP 403 / 0 feed entries"
+    },
+    {
+      "name": "Khaleej Times Business",
+      "status": "INVALID_FEED",
+      "http": 200,
+      "err": "HTTP 200 returned HTML or 0 valid RSS/Atom entries"
+    }
+  ],
+  "scrape_runs": {
+    "total": 20,
+    "discovered": 1030,
+    "relevant": 564,
+    "duplicates": 134,
+    "drafts": 436
+  },
+  "raw_items": {
+    "total": 1015,
+    "by_status": {
+      "DISCOVERED": 103,
+      "DRAFT_CREATED": 370,
+      "EXCLUDED": 451,
+      "NEEDS_VERIFICATION": 91
+    },
+    "is_dup_true": 3
+  },
+  "editorial_gen": {
+    "FAILED": 128,
+    "SAVED_AS_DRAFT": 436
+  },
+  "ai_cost_usd": 0.0
+}

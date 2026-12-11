@@ -4,6 +4,10 @@ import prisma from '@/lib/db';
 import { getCurrentUser, hasPermission } from '@/lib/auth/session';
 import { calculateReadingTime, isDuplicateTitle } from '@/lib/content-engine/rule-engine';
 import { logAuditEvent } from '@/lib/auth/audit';
+import { sanitizeEditorialHtml } from '@/lib/security/sanitize';
+import { validateExternalHttpUrl } from '@/lib/security/ssrf';
+import { safeServerError } from '@/lib/security/api-helpers';
+import { getClientIp } from '@/lib/security/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,21 +21,82 @@ export async function GET(req: NextRequest) {
     const isBreaking = searchParams.get('breaking');
     const query = searchParams.get('q');
     const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10));
-    const limit = Math.min(50, Math.max(1, parseInt(searchParams.get('limit') || '10', 10)));
+    const limit = Math.min(5000, Math.max(1, parseInt(searchParams.get('limit') || '10', 10)));
     const skip = (page - 1) * limit;
+
+    const readiness = searchParams.get('readiness');
+    const relevance = searchParams.get('relevance');
+    const sourceState = searchParams.get('sourceStatus');
+    const auditFilter = searchParams.get('auditFilter');
+    const countryParam = searchParams.get('country');
+    const stateParam = searchParams.get('state');
+    const districtParam = searchParams.get('district');
 
     const where: any = { isDeleted: false };
 
     if (categorySlug) {
       where.category = { slug: categorySlug };
     }
+    if (countryParam) {
+      where.countryCode = countryParam.trim().toUpperCase();
+    }
+    if (stateParam) {
+      where.stateName = stateParam.trim();
+    }
+    if (districtParam) {
+      where.districtName = districtParam.trim();
+    }
+
+    const includeIrrelevant = searchParams.get('includeIrrelevant') === 'true' || relevance === 'IRRELEVANT';
+    const requestsUnpublished =
+      (status && status !== 'PUBLISHED') || Boolean(auditFilter) || includeIrrelevant || Boolean(readiness && readiness !== 'PUBLISHED') || Boolean(sourceState);
+
+    if (requestsUnpublished) {
+      const currentUser = await getCurrentUser();
+      if (!currentUser) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      }
+    }
 
     if (status) {
       if (status === 'UNPUBLISHED') {
-        where.status = { not: 'PUBLISHED' };
+        where.status = { in: ['DRAFT', 'PENDING_APPROVAL', 'SCHEDULED'] };
       } else {
         where.status = status;
       }
+    } else {
+      // Public default: only expose published articles unless authenticated caller requests otherwise
+      const currentUser = await getCurrentUser();
+      if (!currentUser) {
+        where.status = 'PUBLISHED';
+      }
+    }
+    if (readiness) {
+      where.editorialReadiness = readiness;
+    }
+    if (relevance) {
+      where.relevanceStatus = relevance;
+    } else if (!includeIrrelevant && status !== 'ARCHIVED') {
+      where.relevanceStatus = { not: 'IRRELEVANT' };
+    }
+    if (sourceState) {
+      where.sourceContentStatus = sourceState;
+    }
+    if (auditFilter === 'MISSING_ATTRIBUTION') {
+      where.OR = [{ sourceAttribution: null }, { sourceAttribution: '' }];
+    } else if (auditFilter === 'SOURCE_UNAVAILABLE') {
+      where.sourceContentStatus = 'SOURCE_UNAVAILABLE';
+    } else if (auditFilter === 'EXTRACTION_FAILED') {
+      where.sourceContentStatus = 'EXTRACTION_FAILED';
+    } else if (auditFilter === 'DRAFT_PENDING_RECOVERY') {
+      where.status = 'DRAFT';
+      where.sourceContentStatus = { in: ['PARTIAL_SOURCE', 'SOURCE_UNAVAILABLE', 'EXTRACTION_FAILED'] };
+    } else if (auditFilter === 'NUMERIC_MISMATCH') {
+      where.factCheckStatus = 'NUMERIC_MISMATCH';
+    } else if (auditFilter === 'UNSUPPORTED_CLAIM') {
+      where.factCheckStatus = { in: ['UNSUPPORTED_CLAIM', 'NEEDS_HUMAN_REVIEW'] };
+    } else if (auditFilter === 'IMAGE_RIGHTS_REVIEW') {
+      where.OR = [{ imageStatus: 'RIGHTS_REVIEW_REQUIRED' }, { imageRightsStatus: 'RIGHTS_REVIEW_REQUIRED' }];
     }
 
     if (isFeatured !== null && isFeatured !== undefined) {
@@ -85,15 +150,15 @@ export async function GET(req: NextRequest) {
     });
     response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
     return response;
-  } catch (error: any) {
+  } catch (error) {
     console.error('Articles fetch error:', error);
     return NextResponse.json(
       {
         articles: [],
         pagination: { page: 1, limit: 10, total: 0, totalPages: 0 },
-        error: error?.message || 'Failed to retrieve articles',
+        error: 'Failed to retrieve articles',
       },
-      { status: 200 }
+      { status: 500 }
     );
   }
 }
@@ -131,6 +196,11 @@ export async function POST(req: NextRequest) {
       sourceAttribution,
       sourceName,
       sourceUrl,
+      countryCode,
+      stateName,
+      districtName,
+      continent,
+      realEstateCategory,
     } = body;
 
     if (!title || !shortDescription || !content || !categoryId) {
@@ -139,6 +209,27 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+
+    if (sourceUrl) {
+      const srcCheck = validateExternalHttpUrl(String(sourceUrl));
+      if (!srcCheck.valid) {
+        return NextResponse.json({ error: `Invalid sourceUrl: ${srcCheck.reason}` }, { status: 400 });
+      }
+    }
+    if (featuredImage) {
+      const imgCheck = validateExternalHttpUrl(String(featuredImage), { allowRelativePath: true });
+      if (!imgCheck.valid) {
+        return NextResponse.json({ error: `Invalid featuredImage URL: ${imgCheck.reason}` }, { status: 400 });
+      }
+    }
+    if (canonicalUrl) {
+      const canonCheck = validateExternalHttpUrl(String(canonicalUrl), { allowRelativePath: true });
+      if (!canonCheck.valid) {
+        return NextResponse.json({ error: `Invalid canonicalUrl: ${canonCheck.reason}` }, { status: 400 });
+      }
+    }
+
+    const sanitizedContent = sanitizeEditorialHtml(String(content));
 
     // Check duplicate title against existing published/draft articles
     const existingArticles = await prisma.article.findMany({
@@ -175,25 +266,32 @@ export async function POST(req: NextRequest) {
       authorId = defaultAuthor?.id || '';
     }
 
-    const readingTime = calculateReadingTime(content);
+    const readingTime = calculateReadingTime(sanitizedContent);
 
     const publicationDate =
       status === 'PUBLISHED'
         ? new Date()
         : null;
 
+    const normalizedCountry = (countryCode || 'IN').toString().trim().toUpperCase();
+    const normalizedState = stateName ? stateName.toString().trim() : null;
+    const normalizedDistrict = districtName ? districtName.toString().trim() : null;
+    const normalizedContinent =
+      continent?.toString().trim() || (normalizedCountry === 'IN' ? 'Asia' : 'Global');
+
     const article = await prisma.article.create({
       data: {
         title,
         slug,
         shortDescription,
-        content,
+        content: sanitizedContent,
         featuredImage: featuredImage || null,
         imageAlt: imageAlt || null,
         categoryId,
         subcategoryId: subcategoryId || null,
         authorId,
         status,
+        editorialReadiness: status === 'PUBLISHED' ? 'PUBLISHED' : 'NEEDS_EDITORIAL_REVIEW',
         readingTime,
         publicationDate,
         isFeatured: Boolean(isFeatured),
@@ -205,6 +303,11 @@ export async function POST(req: NextRequest) {
         sourceAttribution: sourceAttribution || null,
         sourceName: sourceName || null,
         sourceUrl: sourceUrl || null,
+        countryCode: normalizedCountry,
+        stateName: normalizedState,
+        districtName: normalizedDistrict,
+        continent: normalizedContinent,
+        realEstateCategory: realEstateCategory || null,
       },
     });
 
@@ -237,6 +340,7 @@ export async function POST(req: NextRequest) {
       entityType: 'Article',
       entityId: article.id,
       details: { title, slug, status },
+      ipAddress: getClientIp(req),
     });
 
     try {
@@ -250,8 +354,8 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json({ success: true, article }, { status: 201 });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Article creation error:', error);
-    return NextResponse.json({ error: error.message || 'Failed to create article' }, { status: 500 });
+    return safeServerError('Failed to create article');
   }
 }

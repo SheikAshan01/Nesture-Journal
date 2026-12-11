@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { prisma } from '@/lib/db';
-import { getCurrentUser } from '@/lib/auth/session';
+import { requireApiAuth, safeServerError } from '@/lib/security/api-helpers';
+import { sanitizePlainText, sanitizeSafeHrefOrSrc } from '@/lib/security/sanitize';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,14 +17,29 @@ const DEFAULT_NAV = [
   { label: 'General', href: '/category/general', categorySlug: 'general', order: 8, isVisible: true },
 ];
 
-export async function GET(request: NextRequest) {
+const NavbarCreateSchema = z.object({
+  label: z.string().trim().min(1).max(80),
+  href: z.string().trim().min(1).max(500),
+  categorySlug: z.string().trim().max(120).nullable().optional(),
+  isVisible: z.boolean().optional().default(true),
+  isExternal: z.boolean().optional().default(false),
+});
+
+const NavbarPatchSchema = z.object({
+  id: z.string().trim().min(1).max(100),
+  isVisible: z.boolean().optional(),
+  label: z.string().trim().min(1).max(80).optional(),
+  href: z.string().trim().min(1).max(500).optional(),
+  order: z.number().int().min(0).max(500).optional(),
+});
+
+export async function GET() {
   try {
     let items = await prisma.navbarItem.findMany({
       orderBy: { order: 'asc' },
     });
 
     if (items.length === 0) {
-      // Seed default navbar items
       for (const def of DEFAULT_NAV) {
         await prisma.navbarItem.create({ data: def });
       }
@@ -30,63 +47,69 @@ export async function GET(request: NextRequest) {
     }
 
     return NextResponse.json({ items });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Navbar settings GET error:', error);
-    return NextResponse.json({ error: 'Failed to fetch navbar items.' }, { status: 500 });
+    return safeServerError('Failed to fetch navbar items.');
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
-    const sessionUser = await getCurrentUser();
-    if (!sessionUser) {
-      return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
+    const auth = await requireApiAuth({ permission: 'settings:manage' });
+    if (auth.errorResponse) return auth.errorResponse;
+
+    const body = await request.json().catch(() => null);
+    const parsed = NavbarCreateSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Valid label and href are required.' }, { status: 400 });
     }
 
-    const body = await request.json();
-    const { label, href, categorySlug, isVisible = true, isExternal = false } = body;
-
-    if (!label || !href) {
-      return NextResponse.json({ error: 'Label and Link href are required.' }, { status: 400 });
+    const safeHref = sanitizeSafeHrefOrSrc(parsed.data.href, { allowMailto: false });
+    if (!safeHref) {
+      return NextResponse.json({ error: 'Invalid or unsafe link href.' }, { status: 400 });
     }
 
     const count = await prisma.navbarItem.count();
     const newItem = await prisma.navbarItem.create({
       data: {
-        label: String(label).trim(),
-        href: String(href).trim(),
-        categorySlug: categorySlug || null,
+        label: sanitizePlainText(parsed.data.label, 80),
+        href: safeHref,
+        categorySlug: parsed.data.categorySlug || null,
         order: count + 1,
-        isVisible,
-        isExternal,
+        isVisible: parsed.data.isVisible,
+        isExternal: parsed.data.isExternal,
       },
     });
 
     return NextResponse.json({ success: true, item: newItem });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Navbar settings POST error:', error);
-    return NextResponse.json({ error: 'Failed to create navbar item.' }, { status: 500 });
+    return safeServerError('Failed to create navbar item.');
   }
 }
 
 export async function PATCH(request: NextRequest) {
   try {
-    const sessionUser = await getCurrentUser();
-    if (!sessionUser) {
-      return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
+    const auth = await requireApiAuth({ permission: 'settings:manage' });
+    if (auth.errorResponse) return auth.errorResponse;
+
+    const body = await request.json().catch(() => null);
+    const parsed = NavbarPatchSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Valid item ID and fields are required.' }, { status: 400 });
     }
 
-    const body = await request.json();
-    const { id, isVisible, label, href, order } = body;
-
-    if (!id) {
-      return NextResponse.json({ error: 'Item ID required.' }, { status: 400 });
-    }
-
-    const updateData: any = {};
+    const { id, isVisible, label, href, order } = parsed.data;
+    const updateData: { isVisible?: boolean; label?: string; href?: string; order?: number } = {};
     if (typeof isVisible === 'boolean') updateData.isVisible = isVisible;
-    if (label) updateData.label = label;
-    if (href) updateData.href = href;
+    if (label) updateData.label = sanitizePlainText(label, 80);
+    if (href) {
+      const safeHref = sanitizeSafeHrefOrSrc(href, { allowMailto: false });
+      if (!safeHref) {
+        return NextResponse.json({ error: 'Invalid or unsafe link href.' }, { status: 400 });
+      }
+      updateData.href = safeHref;
+    }
     if (typeof order === 'number') updateData.order = order;
 
     const updated = await prisma.navbarItem.update({
@@ -95,18 +118,16 @@ export async function PATCH(request: NextRequest) {
     });
 
     return NextResponse.json({ success: true, item: updated });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Navbar settings PATCH error:', error);
-    return NextResponse.json({ error: 'Failed to update navbar item.' }, { status: 500 });
+    return safeServerError('Failed to update navbar item.');
   }
 }
 
 export async function DELETE(request: NextRequest) {
   try {
-    const sessionUser = await getCurrentUser();
-    if (!sessionUser) {
-      return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
-    }
+    const auth = await requireApiAuth({ permission: 'settings:manage' });
+    if (auth.errorResponse) return auth.errorResponse;
 
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
@@ -117,8 +138,8 @@ export async function DELETE(request: NextRequest) {
 
     await prisma.navbarItem.delete({ where: { id } });
     return NextResponse.json({ success: true, message: 'Navbar item deleted.' });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Navbar settings DELETE error:', error);
-    return NextResponse.json({ error: 'Failed to delete navbar item.' }, { status: 500 });
+    return safeServerError('Failed to delete navbar item.');
   }
 }

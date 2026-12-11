@@ -10,24 +10,18 @@ export async function GET() {
       return NextResponse.json({ authenticated: false, user: null }, { status: 401 });
     }
 
-    const permissions =
-      user.role.name === 'SUPER_ADMIN'
-        ? ['*']
-        : user.role.permissions.map((rp: any) => rp.permission.name);
-
     return NextResponse.json({
       authenticated: true,
       user: {
         id: user.id,
+        username: user.name || 'admin',
         name: user.name,
         email: user.email,
         avatar: user.avatar,
-        role: user.role.name,
-        permissions,
         author: user.author,
       },
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Auth check error:', error);
     return NextResponse.json({ authenticated: false, error: 'Auth check failed' }, { status: 500 });
   }

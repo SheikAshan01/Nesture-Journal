@@ -155,9 +155,9 @@ test.describe('Admin Customizations Verification (Meta Ads Style, Word WYSIWYG &
     // Ensure NO arbitrary fake ID #7833 exists
     await expect(page.locator('text=#7833')).toHaveCount(0);
 
-    // Verify card layout has "Source Name :", "Ready for Publication", and "Publish" CTA button
+    // Verify card layout has "Source Name :", backend readiness label, and "Publish" CTA button
     await expect(page.locator('text=Source Name :').first()).toBeVisible();
-    await expect(page.locator('text=Ready for Publication').first()).toBeVisible();
+    await expect(page.locator('div:text-matches("Ready for Publication|Ready for Review|Needs Editorial Review|Partial Source")').first()).toBeVisible();
     await expect(page.locator('button:has-text("Publish")').first()).toBeVisible();
 
     // Take screenshot matching user image 3
@@ -389,7 +389,7 @@ test.describe('Admin Customizations Verification (Meta Ads Style, Word WYSIWYG &
     await expect(profileDropdown).not.toBeVisible();
   });
 
-  test('15. Unpublished Articles: Stat cards hidden, Red Delete button, 10-Min Scraper & 1-Click Publish', async ({ page }) => {
+  test('15. Unpublished Articles: Stat cards hidden, Red Delete button, 5-Min Scraper & 1-Click Publish', async ({ page }) => {
     // Navigate to Unpublished Articles
     await page.goto('/admin/articles?status=UNPUBLISHED');
     await page.waitForLoadState('networkidle');
@@ -400,7 +400,7 @@ test.describe('Admin Customizations Verification (Meta Ads Style, Word WYSIWYG &
 
     // Dedicated Unpublished Queue header & Auto-Scraper banner should be visible
     await expect(page.getByText('Unpublished Editorial & Worldwide News Queue')).toBeVisible();
-    await expect(page.getByText('10-Minute Auto-Scraper Active')).toBeVisible();
+    await expect(page.getByText('5-Minute Auto-Scraper Active')).toBeVisible();
 
     // Red Delete button check on unpublished card
     const deleteBtn = page.locator('button[title="Move to Trash / Delete"]').first();

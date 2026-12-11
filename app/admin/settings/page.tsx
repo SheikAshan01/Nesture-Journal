@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import Link from 'next/link';
 import AdminLayout from '@/components/admin/AdminLayout';
 import {
   User,
@@ -12,14 +13,13 @@ import {
   AlertCircle,
   Eye,
   EyeOff,
-  Shield,
-  Sparkles,
   Camera,
   Upload,
   Mail,
   Phone,
   MapPin,
   RefreshCw,
+  Compass,
 } from 'lucide-react';
 
 const PRESET_AVATARS = [
@@ -37,7 +37,6 @@ export default function AdminSettingsPage() {
   const [profileName, setProfileName] = useState('');
   const [profileEmail, setProfileEmail] = useState('');
   const [profileAvatar, setProfileAvatar] = useState('');
-  const [profileRole, setProfileRole] = useState('SUPER_ADMIN');
   const [profileRoleTitle, setProfileRoleTitle] = useState('Editorial Director');
   const [profileBio, setProfileBio] = useState('');
   const [profileLoading, setProfileLoading] = useState(true);
@@ -132,7 +131,6 @@ export default function AdminSettingsPage() {
           setProfileName(data.user.name || '');
           setProfileEmail(data.user.email || '');
           setProfileAvatar(data.user.avatar || PRESET_AVATARS[0]);
-          setProfileRole(data.user.role || 'SUPER_ADMIN');
           if (data.user.author) {
             setProfileRoleTitle(data.user.author.roleTitle || 'Editorial Director');
             setProfileBio(data.user.author.bio || '');
@@ -187,7 +185,6 @@ export default function AdminSettingsPage() {
           name: profileName,
           email: profileEmail,
           avatar: profileAvatar,
-          role: profileRole,
         };
         try {
           sessionStorage.setItem('nesture_admin_user', JSON.stringify(updated));
@@ -288,22 +285,38 @@ export default function AdminSettingsPage() {
   return (
     <AdminLayout>
       <div className="space-y-6 w-full max-w-6xl">
-        {/* Header Title */}
-        <div className="border-b border-editorialBorder pb-5">
-          <div className="flex items-center space-x-2 text-xs font-mono font-semibold text-emerald-brand uppercase tracking-wider mb-1">
-            <Shield size={14} />
-            <span>Editorial Administration</span>
+        {/* Executive Header Card */}
+        <div className="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div>
+            <div className="flex flex-wrap items-center gap-2 mb-2">
+              <span className="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <span>Administrator</span>
+              </span>
+              <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-[#1877F2] border border-blue-200">
+                <span>Live Platform Config</span>
+              </span>
+            </div>
+            <h1 className="font-serif font-extrabold text-2xl sm:text-3xl text-slate-900 tracking-tight">
+              Profile &amp; Platform Settings
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-500 mt-1">
+              Update your profile photo and password, set publication branding, and toggle live homepage modules.
+            </p>
           </div>
-          <h1 className="font-serif font-bold text-2xl md:text-3xl text-editorialText-primary tracking-tight">
-            Profile & Platform Settings
-          </h1>
-          <p className="text-xs sm:text-sm text-editorialText-secondary mt-1">
-            Manage your personal profile photo, name, email, credentials, and global publication branding.
-          </p>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/admin/settings/navbar"
+              className="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-[#1877F2] hover:bg-[#166FE5] text-white text-xs font-bold rounded-xl shadow-xs transition"
+            >
+              <Compass size={13} />
+              <span>Navigation Menu</span>
+            </Link>
+          </div>
         </div>
 
         {/* Tab Navigation Pill Bar */}
-        <div className="flex flex-wrap items-center gap-2 p-1.5 bg-slate-100/80 rounded-2xl border border-slate-200">
+        <div className="flex flex-wrap items-center gap-2 p-1.5 bg-white rounded-2xl border border-slate-200/90 shadow-xs">
           <button
             type="button"
             onClick={() => setActiveTab('profile')}
@@ -359,18 +372,18 @@ export default function AdminSettingsPage() {
 
         {/* TAB 1: Profile & Photo */}
         {activeTab === 'profile' && (
-          <form onSubmit={handleSaveProfile} className="bg-white rounded-2xl border border-editorialBorder p-6 sm:p-8 shadow-xs space-y-6">
-            <div className="flex items-center justify-between border-b border-editorialBorder pb-4">
+          <form onSubmit={handleSaveProfile} className="bg-white rounded-2xl border border-slate-200/90 p-6 sm:p-8 shadow-xs space-y-6">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-4">
               <div>
-                <h2 className="font-serif font-bold text-lg text-editorialText-primary">
-                  Editorial Profile & Identity
+                <h2 className="font-serif font-bold text-lg text-slate-900">
+                  Editorial Profile &amp; Identity
                 </h2>
-                <p className="text-xs text-editorialText-secondary mt-0.5">
+                <p className="text-xs text-slate-500 mt-0.5">
                   Update your display name, official avatar, and editorial bio.
                 </p>
               </div>
-              <span className="px-2.5 py-1 bg-emerald-50 text-emerald-brand text-xs font-mono font-bold rounded-lg border border-emerald-200">
-                {profileRole}
+              <span className="px-2.5 py-1 bg-emerald-50 text-emerald-brand text-xs font-bold rounded-lg border border-emerald-200">
+                Active Account
               </span>
             </div>
 
@@ -487,27 +500,17 @@ export default function AdminSettingsPage() {
                 />
               </div>
 
-              <div>
+              <div className="sm:col-span-2">
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  Editorial Title / Role
+                  Editorial Title
                 </label>
                 <input
                   type="text"
                   value={profileRoleTitle}
                   onChange={(e) => setProfileRoleTitle(e.target.value)}
-                  placeholder="e.g. Chief Editor, Senior Analyst"
+                  placeholder="e.g. Chief Editor, Editorial Director"
                   className="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-900 focus:outline-none focus:border-emerald-brand focus:bg-white transition"
                 />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  Access Level
-                </label>
-                <div className="px-4 py-2.5 text-sm bg-slate-100 border border-slate-200 rounded-xl text-slate-500 font-mono flex items-center justify-between">
-                  <span>{profileRole}</span>
-                  <span className="text-[11px] text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded font-bold">ACTIVE</span>
-                </div>
               </div>
             </div>
 
@@ -539,12 +542,12 @@ export default function AdminSettingsPage() {
 
         {/* TAB 2: Security & Password */}
         {activeTab === 'password' && (
-          <form onSubmit={handleChangePassword} className="bg-white rounded-2xl border border-editorialBorder p-6 sm:p-8 shadow-xs space-y-6 max-w-xl">
-            <div className="border-b border-editorialBorder pb-4">
-              <h2 className="font-serif font-bold text-lg text-editorialText-primary">
-                Change Password & Credentials
+          <form onSubmit={handleChangePassword} className="bg-white rounded-2xl border border-slate-200/90 p-6 sm:p-8 shadow-xs space-y-6 max-w-xl">
+            <div className="border-b border-slate-200 pb-4">
+              <h2 className="font-serif font-bold text-lg text-slate-900">
+                Change Password &amp; Credentials
               </h2>
-              <p className="text-xs text-editorialText-secondary mt-0.5">
+              <p className="text-xs text-slate-500 mt-0.5">
                 Ensure your account is protected with a secure password (minimum 8 characters).
               </p>
             </div>
@@ -642,12 +645,12 @@ export default function AdminSettingsPage() {
 
         {/* TAB 3: Platform Branding */}
         {activeTab === 'branding' && (
-          <form onSubmit={handleSaveBranding} className="bg-white rounded-2xl border border-editorialBorder p-6 sm:p-8 shadow-xs space-y-6">
-            <div className="border-b border-editorialBorder pb-4">
-              <h2 className="font-serif font-bold text-lg text-editorialText-primary">
-                Publication Branding & Contact Details
+          <form onSubmit={handleSaveBranding} className="bg-white rounded-2xl border border-slate-200/90 p-6 sm:p-8 shadow-xs space-y-6">
+            <div className="border-b border-slate-200 pb-4">
+              <h2 className="font-serif font-bold text-lg text-slate-900">
+                Publication Branding &amp; Contact Details
               </h2>
-              <p className="text-xs text-editorialText-secondary mt-0.5">
+              <p className="text-xs text-slate-500 mt-0.5">
                 Official masthead naming, contact credentials, and editorial office addresses.
               </p>
             </div>
@@ -752,13 +755,13 @@ export default function AdminSettingsPage() {
 
         {/* TAB 4: Feature Toggles */}
         {activeTab === 'toggles' && (
-          <form onSubmit={handleSaveBranding} className="bg-white rounded-2xl border border-editorialBorder p-6 sm:p-8 shadow-xs space-y-6 max-w-2xl">
-            <div className="border-b border-editorialBorder pb-4">
-              <h2 className="font-serif font-bold text-lg text-editorialText-primary">
+          <form onSubmit={handleSaveBranding} className="bg-white rounded-2xl border border-slate-200/90 p-6 sm:p-8 shadow-xs space-y-6 max-w-3xl">
+            <div className="border-b border-slate-200 pb-4">
+              <h2 className="font-serif font-bold text-lg text-slate-900">
                 Real-Time Homepage Modules
               </h2>
-              <p className="text-xs text-editorialText-secondary mt-0.5">
-                Toggle live tickers, breaking news banners, and market components.
+              <p className="text-xs text-slate-500 mt-0.5">
+                Toggle live tickers, breaking news banners, and automated news collection.
               </p>
             </div>
 
@@ -793,20 +796,20 @@ export default function AdminSettingsPage() {
                 />
               </div>
 
-              {/* 10-Minute Automated Scraper Card */}
+              {/* 5-Minute Automated Scraper Card */}
               <div className="p-4 bg-gradient-to-r from-amber-50 to-white rounded-xl border border-amber-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <div className="flex items-center space-x-2">
-                    <span className="text-sm font-bold text-slate-800">10-Minute Automated Worldwide News Scraper</span>
+                    <span className="text-sm font-bold text-slate-800">5-Minute Automated Worldwide News Scraper</span>
                     <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full font-mono">
-                      EVERY 10 MINS
+                      EVERY 5 MINS
                     </span>
                   </div>
                   <div className="text-xs text-slate-600 mt-1">
                     Crawls 7 premier real estate feeds (The Real Deal, HousingWire, PropertyWire, Realty & More, ET Realty, The Hindu BL, Curbed).
                   </div>
                   <div className="text-[11px] text-slate-500 mt-1 font-mono">
-                    Queue: <strong>{scraperStatus?.unpublishedCount ?? 34}</strong> Unpublished Articles Ready for Review
+                    Queue: <strong>{scraperStatus?.unpublishedCount ?? 0}</strong> Unpublished Articles Ready for Review
                   </div>
                   {scraperMsg && (
                     <div className="text-xs text-emerald-700 font-bold mt-2 flex items-center space-x-1">

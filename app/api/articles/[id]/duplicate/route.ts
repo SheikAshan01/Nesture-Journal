@@ -1,17 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db';
-import { getCurrentUser, hasPermission } from '@/lib/auth/session';
 import { logAuditEvent } from '@/lib/auth/audit';
+import { requireApiAuth, safeServerError } from '@/lib/security/api-helpers';
+import { sanitizeEditorialHtml } from '@/lib/security/sanitize';
+import { getClientIp } from '@/lib/security/rate-limit';
 
 export async function POST(
   req: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
-    const user = await getCurrentUser();
-    if (!user || !hasPermission(user, 'article:create')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const auth = await requireApiAuth({ permission: 'article:create' });
+    if (auth.errorResponse) return auth.errorResponse;
 
     const { id } = params;
     const source = await prisma.article.findUnique({
@@ -31,7 +31,7 @@ export async function POST(
         title: newTitle,
         slug: newSlug,
         shortDescription: source.shortDescription,
-        content: source.content,
+        content: sanitizeEditorialHtml(source.content),
         featuredImage: source.featuredImage,
         imageAlt: source.imageAlt,
         categoryId: source.categoryId,
@@ -47,7 +47,6 @@ export async function POST(
       },
     });
 
-    // Copy tags
     for (const at of source.tags) {
       await prisma.articleTag.create({
         data: {
@@ -58,16 +57,17 @@ export async function POST(
     }
 
     await logAuditEvent({
-      userId: user.id,
+      userId: auth.user.id,
       action: 'ARTICLE_DUPLICATE',
       entityType: 'Article',
       entityId: duplicate.id,
       details: { originalId: id, newSlug },
+      ipAddress: getClientIp(req),
     });
 
     return NextResponse.json({ success: true, article: duplicate });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Duplicate article error:', error);
-    return NextResponse.json({ error: 'Failed to duplicate article' }, { status: 500 });
+    return safeServerError('Failed to duplicate article');
   }
 }

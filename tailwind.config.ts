@@ -10,10 +10,10 @@ const config: Config = {
     extend: {
       colors: {
         navy: {
-          950: "#040e17",
-          900: "var(--primary-navy, #071B2B)", // Primary Navy from design reference / live theme
-          800: "var(--secondary-navy, #102B3D)", // Secondary Navy
-          700: "#183B54",
+          950: "rgb(var(--navy-deep-rgb, 4 14 23) / <alpha-value>)",
+          900: "rgb(var(--primary-navy-rgb, 7 27 43) / <alpha-value>)",
+          800: "rgb(var(--secondary-navy-rgb, 16 43 61) / <alpha-value>)",
+          700: "rgb(var(--navy-border-rgb, 24 59 84) / <alpha-value>)",
         },
         emerald: {
           brand: "var(--emerald-brand, #008F5A)", // Primary Brand Color from design / live theme
@@ -21,7 +21,8 @@ const config: Config = {
           deep: "var(--deep-green, #006B45)",
           light: "var(--emerald-light, #E8F5F0)",
         },
-        softBg: "#F5F7F6",
+        softBg: "var(--soft-background, #F5F7F6)",
+        surface: "var(--surface-color, #FFFFFF)",
         editorialBorder: "#E4E9E7",
         editorialText: {
           primary: "#14202A",
@@ -30,14 +31,14 @@ const config: Config = {
         },
       },
       fontFamily: {
-        serif: ["Georgia", "Cambria", "Times New Roman", "serif"],
+        serif: [
+          'var(--nj-font-heading, "Playfair Display", Georgia, Cambria, "Times New Roman", Times, serif)',
+        ],
         sans: [
-          "Inter",
-          "-apple-system",
-          "BlinkMacSystemFont",
-          "Segoe UI",
-          "Roboto",
-          "sans-serif",
+          'var(--nj-font-body, "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif)',
+        ],
+        mono: [
+          'var(--nj-font-mono, "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace)',
         ],
       },
     },

@@ -15,7 +15,7 @@ export default function EditArticlePage() {
 
   useEffect(() => {
     if (!id) return;
-    fetch(`/api/articles/${id}`)
+    fetch(`/api/articles/${id}`, { cache: 'no-store' })
       .then((res) => {
         if (!res.ok) throw new Error('Not found');
         return res.json();

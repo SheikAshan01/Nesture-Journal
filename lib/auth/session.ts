@@ -10,17 +10,24 @@ const SESSION_EXPIRY_DAYS = 7;
 const loginAttempts = new Map<string, { count: number; firstAttempt: number }>();
 const MAX_LOGIN_ATTEMPTS = 5;
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+const MAX_TRACKED_IPS = 10000;
+
+function normalizeIp(ip: string): string {
+  const first = (ip || '127.0.0.1').split(',')[0]?.trim();
+  return (first || '127.0.0.1').slice(0, 64);
+}
 
 export function checkLoginRateLimit(ip: string): { allowed: boolean; remainingAttempts: number; retryAfterSec?: number } {
+  const cleanIp = normalizeIp(ip);
   const now = Date.now();
-  const entry = loginAttempts.get(ip);
+  const entry = loginAttempts.get(cleanIp);
 
   if (!entry) {
     return { allowed: true, remainingAttempts: MAX_LOGIN_ATTEMPTS };
   }
 
   if (now - entry.firstAttempt > RATE_LIMIT_WINDOW_MS) {
-    loginAttempts.delete(ip);
+    loginAttempts.delete(cleanIp);
     return { allowed: true, remainingAttempts: MAX_LOGIN_ATTEMPTS };
   }
 
@@ -33,17 +40,27 @@ export function checkLoginRateLimit(ip: string): { allowed: boolean; remainingAt
 }
 
 export function recordFailedLogin(ip: string) {
+  const cleanIp = normalizeIp(ip);
   const now = Date.now();
-  const entry = loginAttempts.get(ip);
+
+  if (loginAttempts.size > MAX_TRACKED_IPS) {
+    for (const [key, val] of loginAttempts.entries()) {
+      if (now - val.firstAttempt > RATE_LIMIT_WINDOW_MS) {
+        loginAttempts.delete(key);
+      }
+    }
+  }
+
+  const entry = loginAttempts.get(cleanIp);
   if (!entry || now - entry.firstAttempt > RATE_LIMIT_WINDOW_MS) {
-    loginAttempts.set(ip, { count: 1, firstAttempt: now });
+    loginAttempts.set(cleanIp, { count: 1, firstAttempt: now });
   } else {
     entry.count += 1;
   }
 }
 
 export function clearLoginRateLimit(ip: string) {
-  loginAttempts.delete(ip);
+  loginAttempts.delete(normalizeIp(ip));
 }
 
 export async function hashPassword(plain: string): Promise<string> {
@@ -99,7 +116,7 @@ export async function getCurrentUser() {
   try {
     const cookieStore = cookies();
     const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-    if (!token) return null;
+    if (!token || !/^[a-f0-9]{64}$/i.test(token)) return null;
 
     const session = await prisma.session.findUnique({
       where: { token },
@@ -151,18 +168,27 @@ export async function destroySession() {
   }
 }
 
-export function hasPermission(user: any, permissionName: string): boolean {
-  if (!user || !user.role) return false;
-  if (user.role.name === 'SUPER_ADMIN') return true;
-
-  const permissions = user.role.permissions || [];
-  return permissions.some(
-    (rp: any) => rp.permission?.name === permissionName || rp.name === permissionName
-  );
+export async function revokeOtherUserSessions(userId: string) {
+  try {
+    const cookieStore = cookies();
+    const currentToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+    await prisma.session.deleteMany({
+      where: {
+        userId,
+        ...(currentToken ? { token: { not: currentToken } } : {}),
+      },
+    });
+  } catch (error) {
+    console.error('Error revoking other sessions:', error);
+  }
 }
 
-export function hasAnyRole(user: any, roleNames: string[]): boolean {
-  if (!user || !user.role) return false;
-  if (user.role.name === 'SUPER_ADMIN') return true;
-  return roleNames.includes(user.role.name);
+export function hasPermission(user: any, _permissionName?: string): boolean {
+  if (!user) return false;
+  return user.isActive !== false;
+}
+
+export function hasAnyRole(user: any, _roleNames?: string[]): boolean {
+  if (!user) return false;
+  return user.isActive !== false;
 }

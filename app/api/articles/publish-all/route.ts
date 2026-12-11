@@ -1,20 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import prisma from '@/lib/db';
-import { getCurrentUser, hasPermission } from '@/lib/auth/session';
 import { logAuditEvent } from '@/lib/auth/audit';
+import { requireApiAuth, safeServerError } from '@/lib/security/api-helpers';
+import { getClientIp } from '@/lib/security/rate-limit';
 
 export async function POST(req: NextRequest) {
   try {
-    const user = await getCurrentUser();
-    if (!user || !hasPermission(user, 'article:publish')) {
-      return NextResponse.json({ error: 'Unauthorized to publish articles' }, { status: 401 });
-    }
+    const auth = await requireApiAuth({ permission: 'article:publish' });
+    if (auth.errorResponse) return auth.errorResponse;
 
     let categorySlug = '';
     try {
       const body = await req.json();
-      categorySlug = body?.categorySlug || '';
+      categorySlug = typeof body?.categorySlug === 'string' ? body.categorySlug.trim().slice(0, 120) : '';
     } catch {}
 
     const where: any = {
@@ -31,16 +30,18 @@ export async function POST(req: NextRequest) {
       where,
       data: {
         status: 'PUBLISHED',
+        editorialReadiness: 'PUBLISHED',
         publicationDate: now,
       },
     });
 
     await logAuditEvent({
-      userId: user.id,
+      userId: auth.user.id,
       action: 'ARTICLE_PUBLISH_ALL',
       entityType: 'Article',
       entityId: 'BULK',
       details: { count: result.count, categorySlug: categorySlug || 'ALL' },
+      ipAddress: getClientIp(req),
     });
 
     try {
@@ -55,8 +56,8 @@ export async function POST(req: NextRequest) {
       count: result.count,
       message: `${result.count} unpublished article(s) published live.`,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Publish all error:', error);
-    return NextResponse.json({ error: 'Failed to publish all articles' }, { status: 500 });
+    return safeServerError('Failed to publish all articles');
   }
 }

@@ -16,8 +16,10 @@ import {
   Tag,
   Globe,
   ExternalLink,
+  MapPin,
 } from 'lucide-react';
 import type { Metadata } from 'next';
+import { sanitizeEditorialHtml, sanitizeSafeHrefOrSrc } from '@/lib/security/sanitize';
 
 interface ArticlePageProps {
   params: { slug: string };
@@ -116,11 +118,16 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
     mainEntityOfPage: `http://localhost:3000/articles/${article.slug}`,
   };
 
+  const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
+  const safeHtmlContent = article.content.includes('<') ? sanitizeEditorialHtml(article.content) : '';
+  const safeFeaturedImage = article.featuredImage ? sanitizeSafeHrefOrSrc(article.featuredImage) : null;
+  const safeSourceUrl = article.sourceUrl ? sanitizeSafeHrefOrSrc(article.sourceUrl) : null;
+
   return (
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd }}
       />
 
       <Header />
@@ -142,7 +149,7 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
 
         {/* Article Header */}
         <header className="space-y-4 mb-8">
-          <div className="flex items-center space-x-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Link
               href={`/category/${article.category.slug}`}
               className="px-3 py-1 bg-emerald-50 text-emerald-deep border border-emerald-200/80 rounded-full text-xs font-semibold tracking-wide"
@@ -153,6 +160,45 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
               <span className="text-xs text-gray-400 font-medium">
                 &gt; {article.subcategory.name}
               </span>
+            )}
+            {(article.countryCode || article.stateName || article.districtName) && (
+              <div className="inline-flex items-center flex-wrap gap-1 px-2.5 py-1 rounded-full bg-softBg border border-editorialBorder text-[11px] font-medium text-gray-600">
+                <MapPin size={11} className="text-emerald-brand" />
+                {article.countryCode && (
+                  <Link href={`/articles?country=${article.countryCode.toUpperCase()}`} className="hover:text-emerald-brand font-semibold">
+                    {article.countryCode.toUpperCase() === 'IN' ? 'India' : article.countryCode.toUpperCase()}
+                  </Link>
+                )}
+                {article.stateName && (
+                  <>
+                    <span className="text-gray-400">&rsaquo;</span>
+                    <Link
+                      href={`/articles?${new URLSearchParams({
+                        ...(article.countryCode ? { country: article.countryCode.toUpperCase() } : {}),
+                        state: article.stateName,
+                      }).toString()}`}
+                      className="hover:text-emerald-brand"
+                    >
+                      {article.stateName}
+                    </Link>
+                  </>
+                )}
+                {article.districtName && (
+                  <>
+                    <span className="text-gray-400">&rsaquo;</span>
+                    <Link
+                      href={`/articles?${new URLSearchParams({
+                        ...(article.countryCode ? { country: article.countryCode.toUpperCase() } : {}),
+                        ...(article.stateName ? { state: article.stateName } : {}),
+                        district: article.districtName,
+                      }).toString()}`}
+                      className="text-emerald-deep font-semibold hover:underline"
+                    >
+                      {article.districtName}
+                    </Link>
+                  </>
+                )}
+              </div>
             )}
           </div>
 
@@ -202,12 +248,13 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
         </header>
 
         {/* Featured Image (Crisp, unstretched, never crops portraits) */}
-        {article.featuredImage && (
+        {safeFeaturedImage && (
           <div className="mb-10 rounded-2xl overflow-hidden shadow-sm border border-editorialBorder bg-slate-100/80">
             <div className="w-full flex items-center justify-center bg-slate-900/5 p-2 sm:p-4">
               <img
-                src={article.featuredImage}
+                src={safeFeaturedImage}
                 alt={article.imageAlt || article.title}
+                referrerPolicy="no-referrer"
                 className="max-h-[460px] w-auto max-w-full object-contain rounded-xl shadow-xs"
               />
             </div>
@@ -224,7 +271,7 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
           {article.content.includes('<') ? (
             <div
               className="article-rich-html-content space-y-4 text-base sm:text-[17px] leading-relaxed"
-              dangerouslySetInnerHTML={{ __html: article.content }}
+              dangerouslySetInnerHTML={{ __html: safeHtmlContent }}
             />
           ) : (
             article.content.split('\n\n').map((paragraph, idx) => {
@@ -267,9 +314,9 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
                 </span>
               </div>
             </div>
-            {article.sourceUrl && (
+            {safeSourceUrl && (
               <a
-                href={article.sourceUrl}
+                href={safeSourceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-brand hover:bg-emerald-hover text-white font-semibold rounded-lg shadow-xs transition"
@@ -336,6 +383,7 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
                         <img
                           src={rel.featuredImage}
                           alt={rel.title}
+                          referrerPolicy="no-referrer"
                           className="w-full h-full object-cover"
                         />
                       </div>

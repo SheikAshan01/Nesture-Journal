@@ -26,12 +26,26 @@ import {
   Split,
   ArrowLeft,
   Plus,
+  Type,
 } from 'lucide-react';
 import {
   DEFAULT_THEME,
   BUILTIN_PRESETS,
   ThemePreset,
+  StudioBackdropId,
   getCategoryColor,
+  FONT_HEADING_OPTIONS,
+  FONT_BODY_OPTIONS,
+  FONT_MONO_OPTIONS,
+  FONT_SCALE_OPTIONS,
+  HEADING_WEIGHT_OPTIONS,
+  HEADING_STYLE_OPTIONS,
+  LINE_HEIGHT_OPTIONS,
+  LETTER_SPACING_OPTIONS,
+  FONT_STYLE_PRESETS,
+  FontStylePreset,
+  getFontStack,
+  normalizeTheme,
 } from '@/lib/theme';
 import { applyThemeToDOM } from '@/components/common/ThemeProvider';
 
@@ -45,83 +59,201 @@ interface ColorPack {
   accent: string;
   background: string;
   surface: string;
+  softBg: string;
   tag: string;
 }
 
 const COLOR_PACKS: ColorPack[] = [
   {
     id: 'emerald',
-    name: 'Emerald Heritage',
-    description: 'Classic authoritative real estate editorial styling.',
+    name: 'Emerald Editorial Ivory',
+    description: 'Authoritative real estate editorial styling on warm gallery ivory.',
     primary: '#008F5A',
     secondary: '#006B45',
     navy: '#071B2B',
     accent: '#059669',
-    background: '#FFFFFF',
+    background: '#FBFBF8',
     surface: '#FFFFFF',
+    softBg: '#EFF5F2',
     tag: 'DEFAULT EDITORIAL',
   },
   {
     id: 'luxury_midnight',
-    name: 'Luxury Midnight',
-    description: 'Ultra-luxury high-end properties & global penthouses.',
+    name: 'Midnight Luxury',
+    description: 'Ultra-luxury properties & global penthouses with warm champagne tint.',
     primary: '#D97706',
     secondary: '#B45309',
     navy: '#0B132B',
     accent: '#F59E0B',
-    background: '#F8FAFC',
-    surface: '#FFFFFF',
+    background: '#F6F4EF',
+    surface: '#FFFEFA',
+    softBg: '#EDE9DF',
     tag: 'ULTRA LUXURY',
   },
   {
     id: 'crimson',
-    name: 'Wall Street Crimson',
+    name: 'Crimson Broadsheet',
     description: 'Dynamic markets, REIT investments & breaking financial scoops.',
     primary: '#DC2626',
     secondary: '#991B1B',
-    navy: '#111827',
+    navy: '#18181B',
     accent: '#EF4444',
-    background: '#FFFFFF',
+    background: '#FAF8F6',
     surface: '#FFFFFF',
+    softBg: '#F3EEEE',
     tag: 'FINANCIAL SCOOPS',
   },
   {
     id: 'proptech',
-    name: 'PropTech Modern Cyan',
-    description: 'Smart cities, AI proptech & architectural technology.',
+    name: 'Ocean PropTech',
+    description: 'Smart cities, AI proptech & architectural technology on cool mist.',
     primary: '#0284C7',
     secondary: '#0369A1',
     navy: '#0F172A',
     accent: '#38BDF8',
-    background: '#FFFFFF',
+    background: '#F1F6FA',
     surface: '#FFFFFF',
+    softBg: '#E4EEF6',
     tag: 'PROPTECH & AI',
   },
   {
     id: 'indigo',
-    name: 'Royal Indigo Editorial',
+    name: 'Indigo Research',
     description: 'Institutional research, macroeconomic policy & data.',
     primary: '#4F46E5',
     secondary: '#3730A3',
     navy: '#1E1B4B',
     accent: '#6366F1',
-    background: '#FFFFFF',
+    background: '#F4F5FA',
     surface: '#FFFFFF',
+    softBg: '#E9EBF6',
     tag: 'INSTITUTIONAL',
   },
   {
     id: 'monochrome',
-    name: 'Minimalist Monochrome',
-    description: 'Timeless Swiss typographic layout with high contrast.',
+    name: 'Swiss Crisp Slate',
+    description: 'Timeless Swiss typographic layout on crisp gallery slate.',
     primary: '#18181B',
     secondary: '#27272A',
     navy: '#09090B',
     accent: '#52525B',
-    background: '#FFFFFF',
+    background: '#F3F4F6',
     surface: '#FFFFFF',
+    softBg: '#E5E7EB',
     tag: 'SWISS MONOCHROME',
   },
 ];
+
+const QUICK_BG_MOODS: Array<{
+  id: string;
+  label: string;
+  backgroundColor: string;
+  surfaceColor: string;
+  softBgColor: string;
+  navyColor: string;
+  swatch: string;
+}> = [
+  {
+    id: 'crisp-white',
+    label: 'Crisp White',
+    backgroundColor: '#FFFFFF',
+    surfaceColor: '#FFFFFF',
+    softBgColor: '#F5F7F6',
+    navyColor: '#071B2B',
+    swatch: '#FFFFFF',
+  },
+  {
+    id: 'warm-ivory',
+    label: 'Warm Ivory',
+    backgroundColor: '#FAF7F2',
+    surfaceColor: '#FFFFFF',
+    softBgColor: '#F2ECE1',
+    navyColor: '#1E293B',
+    swatch: '#FAF7F2',
+  },
+  {
+    id: 'cool-mist',
+    label: 'Cool Mist',
+    backgroundColor: '#EFF5FB',
+    surfaceColor: '#FFFFFF',
+    softBgColor: '#E2ECF5',
+    navyColor: '#0F172A',
+    swatch: '#EFF5FB',
+  },
+  {
+    id: 'sage-paper',
+    label: 'Sage Paper',
+    backgroundColor: '#F2F7F4',
+    surfaceColor: '#FFFFFF',
+    softBgColor: '#E4EFE9',
+    navyColor: '#0B2820',
+    swatch: '#F2F7F4',
+  },
+  {
+    id: 'dusk-slate',
+    label: 'Dusk Slate',
+    backgroundColor: '#1E293B',
+    surfaceColor: '#F8FAFC',
+    softBgColor: '#334155',
+    navyColor: '#0F172A',
+    swatch: '#1E293B',
+  },
+];
+
+const STUDIO_BACKDROPS: Record<
+  StudioBackdropId,
+  {
+    label: string;
+    dot: string;
+    isLight: boolean;
+    shell: string;
+    header: string;
+    mirrorSection: string;
+    mirrorBar: string;
+    mirrorCanvas: string;
+  }
+> = {
+  'daylight-ivory': {
+    label: 'Daylight',
+    dot: '#F8FAFC',
+    isLight: true,
+    shell: 'bg-[#EEF2F7] text-slate-900',
+    header: 'bg-white/95 border-slate-200 text-slate-900',
+    mirrorSection: 'bg-[#E2E8F0] border-slate-300/90',
+    mirrorBar: 'border-slate-300/80 text-slate-700',
+    mirrorCanvas: 'bg-[#CBD5E1]/70 border-slate-300',
+  },
+  'slate-dusk': {
+    label: 'Slate',
+    dot: '#3B4D7A',
+    isLight: false,
+    shell: 'bg-[#161E31] text-slate-100',
+    header: 'bg-[#1D2740]/95 border-slate-700/80 text-slate-100',
+    mirrorSection: 'bg-[#1F2A44] border-slate-700/80',
+    mirrorBar: 'border-slate-700/80 text-slate-300',
+    mirrorCanvas: 'bg-[#12192B] border-slate-700/60',
+  },
+  'graphite-pro': {
+    label: 'Midnight',
+    dot: '#1E293B',
+    isLight: false,
+    shell: 'bg-[#12151C] text-slate-100',
+    header: 'bg-[#191D27]/95 border-slate-700/80 text-slate-100',
+    mirrorSection: 'bg-[#1D222D] border-slate-700/80',
+    mirrorBar: 'border-slate-700/80 text-slate-300',
+    mirrorCanvas: 'bg-[#0F1218] border-slate-800/70',
+  },
+  'ocean-slate': {
+    label: 'Teal',
+    dot: '#0F766E',
+    isLight: false,
+    shell: 'bg-[#0E222B] text-slate-100',
+    header: 'bg-[#132E3A]/95 border-teal-800/70 text-slate-100',
+    mirrorSection: 'bg-[#153442] border-teal-800/70',
+    mirrorBar: 'border-teal-800/70 text-slate-200',
+    mirrorCanvas: 'bg-[#0B1B22] border-teal-900/60',
+  },
+};
 
 const CATEGORY_NAMES: Record<string, string> = {
   residential: 'Residential Housing',
@@ -136,7 +268,7 @@ const CATEGORY_NAMES: Record<string, string> = {
 
 export default function VisualCustomizerStudio() {
   const [theme, setTheme] = useState(DEFAULT_THEME);
-  const [activeTab, setActiveTab] = useState<'packs' | 'palette' | 'categories' | 'presets'>('packs');
+  const [activeTab, setActiveTab] = useState<'packs' | 'fonts' | 'palette' | 'categories' | 'presets'>('packs');
   const [previewDevice, setPreviewDevice] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -173,11 +305,13 @@ export default function VisualCustomizerStudio() {
 
   // Load existing theme + listen for live resize messages from the preview iframe
   useEffect(() => {
-    fetch('/api/theme')
+    fetch('/api/theme', { cache: 'no-store' })
       .then((res) => res.json())
       .then((data) => {
         if (data.theme) {
-          setTheme((prev) => ({ ...prev, ...data.theme }));
+          const normalized = normalizeTheme(data.theme);
+          setTheme(normalized);
+          applyThemeToDOM(normalized);
         }
       })
       .catch((err) => console.error(err));
@@ -214,7 +348,7 @@ export default function VisualCustomizerStudio() {
 
   // Color Pack Selector
   const handlePackSelect = (pack: ColorPack) => {
-    const nextTheme = {
+    const nextTheme = normalizeTheme({
       ...theme,
       colorPack: pack.id,
       primaryColor: pack.primary,
@@ -223,7 +357,31 @@ export default function VisualCustomizerStudio() {
       accentColor: pack.accent,
       backgroundColor: pack.background,
       surfaceColor: pack.surface,
-    };
+      softBgColor: pack.softBg,
+    });
+    setTheme(nextTheme);
+    broadcastTheme(nextTheme);
+    setHasChanges(true);
+  };
+
+  // Quick Background Mood Selector
+  const handleBackgroundMoodSelect = (mood: (typeof QUICK_BG_MOODS)[number]) => {
+    const nextTheme = normalizeTheme({
+      ...theme,
+      colorPack: 'custom',
+      backgroundColor: mood.backgroundColor,
+      surfaceColor: mood.surfaceColor,
+      softBgColor: mood.softBgColor,
+      navyColor: mood.navyColor,
+    });
+    setTheme(nextTheme);
+    broadcastTheme(nextTheme);
+    setHasChanges(true);
+  };
+
+  // Studio Backdrop Switcher
+  const handleStudioBackdropChange = (backdrop: StudioBackdropId) => {
+    const nextTheme = { ...theme, studioBackdrop: backdrop };
     setTheme(nextTheme);
     broadcastTheme(nextTheme);
     setHasChanges(true);
@@ -232,6 +390,68 @@ export default function VisualCustomizerStudio() {
   // Color Change Handler
   const handleColorChange = (key: string, value: string) => {
     const nextTheme = { ...theme, [key]: value, colorPack: 'custom' };
+    setTheme(nextTheme);
+    if (/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(value.trim())) {
+      broadcastTheme(nextTheme);
+    }
+    setHasChanges(true);
+  };
+
+  // Apply 1-Click Font Style Preset
+  const handleFontPresetSelect = (preset: FontStylePreset) => {
+    const nextTheme = normalizeTheme({
+      ...theme,
+      fontPreset: preset.id,
+      headingFont: preset.headingFont,
+      bodyFont: preset.bodyFont,
+      monoFont: preset.monoFont,
+      fontScale: preset.fontScale,
+      headingWeight: preset.headingWeight,
+      headingStyle: preset.headingStyle,
+      lineHeightPreset: preset.lineHeightPreset,
+      letterSpacingPreset: preset.letterSpacingPreset,
+    });
+    setTheme(nextTheme);
+    broadcastTheme(nextTheme);
+    setHasChanges(true);
+  };
+
+  // Update Individual Typography Field
+  const handleTypographyChange = (
+    key:
+      | 'headingFont'
+      | 'bodyFont'
+      | 'monoFont'
+      | 'fontScale'
+      | 'headingWeight'
+      | 'headingStyle'
+      | 'lineHeightPreset'
+      | 'letterSpacingPreset',
+    value: string
+  ) => {
+    const nextTheme = normalizeTheme({
+      ...theme,
+      fontPreset: 'custom',
+      [key]: value,
+    });
+    setTheme(nextTheme);
+    broadcastTheme(nextTheme);
+    setHasChanges(true);
+  };
+
+  const handleResetTypography = () => {
+    const nextTheme = normalizeTheme({
+      ...theme,
+      fontPreset: DEFAULT_THEME.fontPreset,
+      headingFont: DEFAULT_THEME.headingFont,
+      bodyFont: DEFAULT_THEME.bodyFont,
+      monoFont: DEFAULT_THEME.monoFont,
+      fontScale: DEFAULT_THEME.fontScale,
+      headingWeight: DEFAULT_THEME.headingWeight,
+      headingStyle: DEFAULT_THEME.headingStyle,
+      lineHeightPreset: DEFAULT_THEME.lineHeightPreset,
+      letterSpacingPreset: DEFAULT_THEME.letterSpacingPreset,
+    });
     setTheme(nextTheme);
     broadcastTheme(nextTheme);
     setHasChanges(true);
@@ -377,18 +597,23 @@ export default function VisualCustomizerStudio() {
   const currentOrder = theme.categoryOrder || DEFAULT_THEME.categoryOrder;
   const isFullWidth = theme.heroWidth === 'full';
   const heroBannerHeight = parseInt(theme.heroHeight || '460px', 10);
+  const studio = STUDIO_BACKDROPS[theme.studioBackdrop || 'slate-dusk'] || STUDIO_BACKDROPS['slate-dusk'];
 
   return (
-    <div className="h-screen bg-[#080C14] text-slate-100 flex flex-col overflow-hidden">
+    <div className={`h-screen flex flex-col overflow-hidden transition-colors duration-300 ${studio.shell}`}>
       {/* ========================================================================= */}
       {/* 1. TOP HEADER TOOLBAR: NO SIDEBAR, FULL-WINDOW IMMERSIVE STUDIO           */}
       {/* ========================================================================= */}
-      <header className="bg-[#0E1420]/95 backdrop-blur-md border-b border-slate-800/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-40 shadow-2xl">
+      <header className={`backdrop-blur-md border-b px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-40 shadow-lg transition-colors duration-300 ${studio.header}`}>
         {/* Left: Back / Exit & Studio Title */}
         <div className="flex items-center space-x-3">
           <Link
             href="/admin"
-            className="flex items-center space-x-1.5 px-3 py-1.5 bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl text-xs font-bold border border-slate-700/80 transition"
+            className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+              studio.isLight
+                ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300'
+                : 'bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white border-slate-700/80'
+            }`}
             title="Exit to Admin Dashboard"
           >
             <ArrowLeft size={14} />
@@ -396,46 +621,83 @@ export default function VisualCustomizerStudio() {
           </Link>
 
           <div className="flex items-center space-x-2.5">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500/20 to-cyan-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 font-bold shadow-inner">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500/20 to-cyan-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-500 font-bold shadow-inner">
               <Sparkles size={15} />
             </div>
             <div>
               <div className="flex items-center space-x-2">
-                <h1 className="font-serif font-bold text-sm sm:text-base text-white tracking-tight leading-none">
+                <h1 className={`font-serif font-bold text-sm sm:text-base tracking-tight leading-none ${studio.isLight ? 'text-slate-900' : 'text-white'}`}>
                   Nesture Visual Studio
                 </h1>
                 {hasChanges && (
-                  <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] font-mono font-bold">
+                  <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-500 text-[10px] font-mono font-bold">
                     Unsaved
                   </span>
                 )}
               </div>
-              <span className="text-[10px] font-mono text-slate-400 block mt-0.5">
+              <span className={`text-[10px] font-mono block mt-0.5 ${studio.isLight ? 'text-slate-500' : 'text-slate-400'}`}>
                 Drag any section border on the live canvas to resize
               </span>
             </div>
           </div>
         </div>
 
-        {/* Center: Live Telemetry Pill (Read-only status of dragged values) */}
-        <div className="hidden lg:flex items-center space-x-2 bg-slate-900/90 px-3 py-1.5 rounded-xl border border-slate-800 text-[11px] font-mono text-slate-300">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span>Banner: <strong className="text-amber-300">{theme.heroHeight || '460px'}</strong></span>
-          <span className="text-slate-600">|</span>
-          <span>Layout: <strong className="text-cyan-300">{isFullWidth ? '12-Col Full' : '8-Col Split'}</strong></span>
-          <span className="text-slate-600">|</span>
-          <span>Grid: <strong className="text-emerald-300">{theme.insightsCardColumns || '2'}-Cols</strong></span>
+        {/* Center: Live Telemetry Pill & Studio Theme Switcher */}
+        <div className="hidden lg:flex items-center space-x-2">
+          <div className={`flex items-center space-x-2 px-3 py-1.5 rounded-xl border text-[11px] font-mono ${
+            studio.isLight ? 'bg-slate-100 border-slate-200 text-slate-700' : 'bg-slate-900/75 border-slate-700/80 text-slate-300'
+          }`}>
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span>BG: <strong className="text-emerald-500">{theme.backgroundColor}</strong></span>
+            <span className="opacity-40">|</span>
+            <span>Nav: <strong className="text-sky-400">{theme.navyColor}</strong></span>
+            <span className="opacity-40">|</span>
+            <span>Layout: <strong className="text-amber-400">{isFullWidth ? '12-Col' : '8-Col'}</strong></span>
+          </div>
+
+          <div
+            data-testid="studio-theme-switcher"
+            className={`flex items-center space-x-1 p-1 rounded-xl border text-[10px] font-bold ${
+              studio.isLight ? 'bg-slate-100 border-slate-200' : 'bg-slate-900/75 border-slate-700/80'
+            }`}
+            title="Studio Workspace Theme"
+          >
+            {(['daylight-ivory', 'slate-dusk', 'graphite-pro', 'ocean-slate'] as StudioBackdropId[]).map((bid) => {
+              const b = STUDIO_BACKDROPS[bid];
+              const active = (theme.studioBackdrop || 'slate-dusk') === bid;
+              return (
+                <button
+                  key={bid}
+                  type="button"
+                  onClick={() => handleStudioBackdropChange(bid)}
+                  data-testid={`studio-backdrop-${bid}`}
+                  className={`inline-flex items-center space-x-1 px-2 py-1 rounded-lg transition ${
+                    active
+                      ? 'bg-emerald-600 text-white shadow-xs'
+                      : studio.isLight
+                      ? 'text-slate-600 hover:text-slate-900 hover:bg-white'
+                      : 'text-slate-300 hover:text-white hover:bg-slate-800'
+                  }`}
+                >
+                  <span className="w-2 h-2 rounded-full border border-white/40" style={{ backgroundColor: b.dot }} />
+                  <span>{b.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Right: Viewports & Action Buttons */}
         <div className="flex items-center space-x-2">
           {/* Device Viewport Switcher */}
-          <div className="hidden md:flex items-center space-x-1 bg-slate-900 p-1 rounded-xl border border-slate-800">
+          <div className={`hidden md:flex items-center space-x-1 p-1 rounded-xl border ${
+            studio.isLight ? 'bg-slate-100 border-slate-200' : 'bg-slate-900/80 border-slate-700/80'
+          }`}>
             <button
               type="button"
               onClick={() => setPreviewDevice('desktop')}
               className={`p-1.5 rounded-lg transition ${
-                previewDevice === 'desktop' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-400 hover:text-white'
+                previewDevice === 'desktop' ? 'bg-emerald-600 text-white shadow-xs' : studio.isLight ? 'text-slate-500 hover:text-slate-900' : 'text-slate-400 hover:text-white'
               }`}
               title="Desktop View (100%)"
             >
@@ -445,7 +707,7 @@ export default function VisualCustomizerStudio() {
               type="button"
               onClick={() => setPreviewDevice('tablet')}
               className={`p-1.5 rounded-lg transition ${
-                previewDevice === 'tablet' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-400 hover:text-white'
+                previewDevice === 'tablet' ? 'bg-emerald-600 text-white shadow-xs' : studio.isLight ? 'text-slate-500 hover:text-slate-900' : 'text-slate-400 hover:text-white'
               }`}
               title="Tablet View (768px)"
             >
@@ -455,7 +717,7 @@ export default function VisualCustomizerStudio() {
               type="button"
               onClick={() => setPreviewDevice('mobile')}
               className={`p-1.5 rounded-lg transition ${
-                previewDevice === 'mobile' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-400 hover:text-white'
+                previewDevice === 'mobile' ? 'bg-emerald-600 text-white shadow-xs' : studio.isLight ? 'text-slate-500 hover:text-slate-900' : 'text-slate-400 hover:text-white'
               }`}
               title="Mobile View (375px)"
             >
@@ -467,7 +729,11 @@ export default function VisualCustomizerStudio() {
           <button
             type="button"
             onClick={() => setShowSavePresetModal(true)}
-            className="inline-flex items-center space-x-1.5 px-3 py-1.5 text-xs font-bold text-slate-200 hover:text-white bg-slate-800/90 hover:bg-slate-700 border border-slate-700 rounded-xl transition shadow-xs"
+            className={`inline-flex items-center space-x-1.5 px-3 py-1.5 text-xs font-bold border rounded-xl transition shadow-xs ${
+              studio.isLight
+                ? 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300'
+                : 'text-slate-200 hover:text-white bg-slate-800/90 hover:bg-slate-700 border-slate-700'
+            }`}
             title="Save current styling as a new named preset"
           >
             <Bookmark size={13} className="text-amber-400" />
@@ -478,7 +744,11 @@ export default function VisualCustomizerStudio() {
           <button
             type="button"
             onClick={handleResetDefaultsClick}
-            className="inline-flex items-center space-x-1 px-3 py-1.5 text-xs font-bold text-slate-300 hover:text-white bg-slate-800/90 hover:bg-slate-700 border border-slate-700 rounded-xl transition"
+            className={`inline-flex items-center space-x-1 px-3 py-1.5 text-xs font-bold border rounded-xl transition ${
+              studio.isLight
+                ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300'
+                : 'text-slate-300 hover:text-white bg-slate-800/90 hover:bg-slate-700 border-slate-700'
+            }`}
             title="Reset to factory default theme"
           >
             <RotateCcw size={13} />
@@ -522,20 +792,22 @@ export default function VisualCustomizerStudio() {
       {/* ========================================================================= */}
       <main className="flex-1 grid grid-cols-1 xl:grid-cols-12 gap-3.5 p-3.5 min-h-0 overflow-hidden">
         {/* LEFT / CENTER: EXPANSIVE LIVE WEBSITE MIRROR */}
-        <section className="xl:col-span-9 flex flex-col bg-[#0E1420] rounded-2xl p-2.5 shadow-2xl border border-slate-800/90 min-h-0 flex-1">
+        <section className={`xl:col-span-9 flex flex-col rounded-2xl p-2.5 shadow-xl border min-h-0 flex-1 transition-colors duration-300 ${studio.mirrorSection}`}>
           {/* Mirror Window Chrome Bar */}
-          <div className="flex items-center justify-between pb-2 mb-2 px-1 border-b border-slate-800/80 text-slate-300 text-xs font-mono">
+          <div className={`flex items-center justify-between pb-2 mb-2 px-1 border-b text-xs font-mono ${studio.mirrorBar}`}>
             <div className="flex items-center space-x-3">
               <div className="hidden sm:flex items-center space-x-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-rose-500/80" />
                 <span className="w-2.5 h-2.5 rounded-full bg-amber-500/80" />
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/80" />
               </div>
-              <div className="flex items-center space-x-1.5 px-3 py-1 bg-slate-900 rounded-lg border border-slate-800 text-[11px] text-slate-300">
+              <div className={`flex items-center space-x-1.5 px-3 py-1 rounded-lg border text-[11px] ${
+                studio.isLight ? 'bg-white border-slate-300 text-slate-700' : 'bg-slate-900/80 border-slate-700/80 text-slate-200'
+              }`}>
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
                 <span>http://localhost:3000/</span>
-                <span className="text-slate-600">|</span>
-                <span className="text-[10px] text-emerald-400 font-bold uppercase">Interactive Mirror</span>
+                <span className="opacity-40">|</span>
+                <span className="text-[10px] text-emerald-500 font-bold uppercase">Interactive Mirror</span>
               </div>
             </div>
 
@@ -543,7 +815,9 @@ export default function VisualCustomizerStudio() {
               <button
                 type="button"
                 onClick={() => setIframeKey((k) => k + 1)}
-                className="p-1.5 bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white rounded-lg transition"
+                className={`p-1.5 rounded-lg transition ${
+                  studio.isLight ? 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-300' : 'bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white'
+                }`}
                 title="Reload Live Preview"
               >
                 <RefreshCw size={13} />
@@ -552,7 +826,9 @@ export default function VisualCustomizerStudio() {
                 href="/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="p-1.5 bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white rounded-lg transition"
+                className={`p-1.5 rounded-lg transition ${
+                  studio.isLight ? 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-300' : 'bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white'
+                }`}
                 title="Open Live Website in New Tab"
               >
                 <ExternalLink size={13} />
@@ -561,7 +837,7 @@ export default function VisualCustomizerStudio() {
           </div>
 
           {/* LIVE MIRROR CANVAS CONTAINER */}
-          <div className="flex-1 flex flex-col items-center justify-start overflow-hidden bg-[#060910] rounded-xl p-1.5 border border-slate-800/60 relative min-h-0">
+          <div className={`flex-1 flex flex-col items-center justify-start overflow-hidden rounded-xl p-1.5 border relative min-h-0 transition-colors duration-300 ${studio.mirrorCanvas}`}>
             <div
               style={{
                 maxWidth:
@@ -587,59 +863,458 @@ export default function VisualCustomizerStudio() {
           </div>
         </section>
 
-        {/* RIGHT: USER-FRIENDLY STUDIO CONTROLS DOCK (COLOR PACKS, PALETTE, CATEGORIES, PRESETS) */}
+        {/* RIGHT: USER-FRIENDLY STUDIO CONTROLS DOCK (COLOR PACKS, FONTS, PALETTE, CATEGORIES, PRESETS) */}
         <aside className="xl:col-span-3 flex flex-col space-y-3 bg-white text-slate-900 rounded-2xl p-3.5 shadow-2xl border border-slate-200/90 overflow-y-auto min-h-0">
           {/* Studio Dock Navigation Tabs */}
-          <div className="grid grid-cols-4 p-1 bg-slate-100 rounded-xl border border-slate-200 text-xs font-bold">
+          <div className="grid grid-cols-5 gap-0.5 p-1 bg-slate-100 rounded-xl border border-slate-200 text-[10px] font-bold">
             <button
               type="button"
               onClick={() => setActiveTab('packs')}
-              className={`py-2 px-1 rounded-lg transition flex flex-col sm:flex-row items-center justify-center space-x-1 ${
+              className={`py-1.5 px-1 rounded-lg transition flex flex-col items-center justify-center gap-0.5 ${
                 activeTab === 'packs'
                   ? 'bg-white text-emerald-700 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <Palette size={14} />
-              <span>Color Packs</span>
+              <Palette size={13} />
+              <span>Packs</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('fonts')}
+              className={`py-1.5 px-1 rounded-lg transition flex flex-col items-center justify-center gap-0.5 ${
+                activeTab === 'fonts'
+                  ? 'bg-white text-emerald-700 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Type size={13} />
+              <span>Fonts</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('palette')}
-              className={`py-2 px-1 rounded-lg transition flex flex-col sm:flex-row items-center justify-center space-x-1 ${
+              className={`py-1.5 px-1 rounded-lg transition flex flex-col items-center justify-center gap-0.5 ${
                 activeTab === 'palette'
                   ? 'bg-white text-emerald-700 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <Sliders size={14} />
+              <Sliders size={13} />
               <span>Palette</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('categories')}
-              className={`py-2 px-1 rounded-lg transition flex flex-col sm:flex-row items-center justify-center space-x-1 ${
+              className={`py-1.5 px-1 rounded-lg transition flex flex-col items-center justify-center gap-0.5 ${
                 activeTab === 'categories'
                   ? 'bg-white text-emerald-700 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <Layers size={14} />
-              <span>Categories</span>
+              <Layers size={13} />
+              <span>Order</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('presets')}
-              className={`py-2 px-1 rounded-lg transition flex flex-col sm:flex-row items-center justify-center space-x-1 ${
+              className={`py-1.5 px-1 rounded-lg transition flex flex-col items-center justify-center gap-0.5 ${
                 activeTab === 'presets'
                   ? 'bg-white text-emerald-700 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <Bookmark size={14} />
+              <Bookmark size={13} />
               <span>Presets</span>
             </button>
           </div>
+
+          {/* TAB 2: FONT CUSTOMIZATION STUDIO */}
+          {activeTab === 'fonts' && (() => {
+            const activeLineHeight =
+              LINE_HEIGHT_OPTIONS.find((l) => l.id === theme.lineHeightPreset) || LINE_HEIGHT_OPTIONS[1];
+            const activeLetterSpacing =
+              LETTER_SPACING_OPTIONS.find((l) => l.id === theme.letterSpacingPreset) || LETTER_SPACING_OPTIONS[1];
+            const scaleNum = parseFloat(theme.fontScale || '1') || 1;
+
+            return (
+              <div className="space-y-4 flex-1" data-testid="font-studio-panel">
+                <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                  <div>
+                    <h3 className="font-serif font-bold text-sm text-slate-900">Font Customization Studio</h3>
+                    <span className="text-[10px] font-mono font-bold text-emerald-700 uppercase">
+                      Global Site Typography
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleResetTypography}
+                    className="px-2 py-1 text-[10px] font-bold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-lg border border-slate-200 transition"
+                    title="Reset fonts & spacing to editorial defaults"
+                  >
+                    Reset Fonts
+                  </button>
+                </div>
+
+                {/* LIVE PREVIEW CARD */}
+                <div
+                  data-testid="font-live-preview-card"
+                  className="p-3.5 rounded-xl border border-emerald-200 bg-gradient-to-br from-slate-50 via-white to-emerald-50/40 shadow-xs space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 uppercase"
+                      style={{ fontFamily: getFontStack('mono', theme.monoFont) }}
+                    >
+                      LIVE PREVIEW • Q4 +14.2%
+                    </span>
+                    <span
+                      className="text-[9px] text-slate-500 truncate"
+                      style={{ fontFamily: getFontStack('mono', theme.monoFont) }}
+                    >
+                      {theme.fontScale}x · W{theme.headingWeight}
+                    </span>
+                  </div>
+
+                  <div
+                    role="heading"
+                    aria-level={4}
+                    className="text-slate-900"
+                    style={{
+                      fontFamily: getFontStack('heading', theme.headingFont),
+                      fontWeight: Number(theme.headingWeight || 700),
+                      fontStyle: theme.headingStyle || 'normal',
+                      fontSize: `${(18 * scaleNum).toFixed(1)}px`,
+                      lineHeight: activeLineHeight.heading,
+                      letterSpacing: activeLetterSpacing.heading,
+                    }}
+                  >
+                    Bengaluru &amp; Mumbai Prime Office Leasing Hits Record Absorption
+                  </div>
+
+                  <p
+                    className="text-slate-600"
+                    style={{
+                      fontFamily: getFontStack('body', theme.bodyFont),
+                      fontSize: `${(12 * scaleNum).toFixed(1)}px`,
+                      lineHeight: activeLineHeight.body,
+                      letterSpacing: activeLetterSpacing.body,
+                    }}
+                  >
+                    Institutional REIT inflows and metro corridor expansions continue to reshape urban real estate yields across India.
+                  </p>
+
+                  <div
+                    className="pt-1.5 border-t border-slate-200/80 flex flex-wrap items-center gap-1.5 text-[10px] text-slate-500"
+                    style={{ fontFamily: getFontStack('mono', theme.monoFont) }}
+                  >
+                    <span className="bg-white px-1.5 py-0.5 rounded border border-slate-200">H: {theme.headingFont}</span>
+                    <span className="bg-white px-1.5 py-0.5 rounded border border-slate-200">B: {theme.bodyFont}</span>
+                    <span className="bg-white px-1.5 py-0.5 rounded border border-slate-200">M: {theme.monoFont}</span>
+                  </div>
+                </div>
+
+                {/* 1. PREBUILT FONT STYLE PRESETS (8 CURATED PRESETS) */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                      Font Style Presets
+                    </h4>
+                    <span className="text-[10px] font-mono text-emerald-700 font-bold">1-Click Pairing</span>
+                  </div>
+
+                  <div className="space-y-2">
+                    {FONT_STYLE_PRESETS.map((preset) => {
+                      const isSelected =
+                        theme.fontPreset === preset.id ||
+                        (theme.headingFont === preset.headingFont &&
+                          theme.bodyFont === preset.bodyFont &&
+                          theme.monoFont === preset.monoFont &&
+                          theme.headingWeight === preset.headingWeight &&
+                          theme.headingStyle === preset.headingStyle &&
+                          theme.fontScale === preset.fontScale);
+
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => handleFontPresetSelect(preset)}
+                          data-testid={`font-preset-${preset.id}`}
+                          className={`w-full text-left p-2.5 rounded-xl border-2 transition relative ${
+                            isSelected
+                              ? 'border-emerald-500 bg-emerald-50/50 shadow-xs ring-2 ring-emerald-400/20'
+                              : 'border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50/60'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex items-center flex-wrap gap-1.5">
+                                <span
+                                  className="text-sm text-slate-900 leading-snug"
+                                  style={{
+                                    fontFamily: getFontStack('heading', preset.headingFont),
+                                    fontWeight: Number(preset.headingWeight),
+                                    fontStyle: preset.headingStyle,
+                                  }}
+                                >
+                                  {preset.name}
+                                </span>
+                                <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 bg-slate-100 text-slate-600 rounded">
+                                  {preset.badge}
+                                </span>
+                              </div>
+                              <p
+                                className="text-[11px] text-slate-500 mt-0.5 leading-snug"
+                                style={{ fontFamily: getFontStack('body', preset.bodyFont) }}
+                              >
+                                {preset.tagline}
+                              </p>
+                            </div>
+                            {isSelected && (
+                              <span className="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center flex-shrink-0">
+                                <Check size={12} />
+                              </span>
+                            )}
+                          </div>
+                          <div
+                            className="mt-1.5 pt-1.5 border-t border-slate-100 flex flex-wrap gap-1 text-[9px] text-slate-500"
+                            style={{ fontFamily: getFontStack('mono', preset.monoFont) }}
+                          >
+                            <span>{preset.headingFont}</span>
+                            <span>/</span>
+                            <span>{preset.bodyFont}</span>
+                            <span>/</span>
+                            <span>{preset.monoFont}</span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 2. INDIVIDUAL FONT SELECTORS */}
+                <div className="pt-3 border-t border-slate-200 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                      Individual Font Families
+                    </h4>
+                    <span className="text-[10px] font-mono text-slate-400">Custom Mix</span>
+                  </div>
+
+                  {/* Heading / Display Font */}
+                  <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
+                    <label
+                      htmlFor="heading-font-select"
+                      className="text-[11px] font-bold text-slate-700 flex items-center justify-between"
+                    >
+                      <span>Heading / Display Font</span>
+                      <span className="text-[10px] font-mono text-emerald-700">{FONT_HEADING_OPTIONS.length} fonts</span>
+                    </label>
+                    <select
+                      id="heading-font-select"
+                      aria-label="Heading / Display Font"
+                      value={theme.headingFont}
+                      onChange={(e) => handleTypographyChange('headingFont', e.target.value)}
+                      className="w-full px-2.5 py-1.5 text-xs font-semibold bg-white border border-slate-300 rounded-lg text-slate-800 focus:outline-emerald-600"
+                    >
+                      {FONT_HEADING_OPTIONS.map((font) => (
+                        <option key={font.id} value={font.id}>
+                          {font.label} ({font.category})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Body / Reading Font */}
+                  <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
+                    <label
+                      htmlFor="body-font-select"
+                      className="text-[11px] font-bold text-slate-700 flex items-center justify-between"
+                    >
+                      <span>Body / Reading Font</span>
+                      <span className="text-[10px] font-mono text-emerald-700">{FONT_BODY_OPTIONS.length} fonts</span>
+                    </label>
+                    <select
+                      id="body-font-select"
+                      aria-label="Body / Reading Font"
+                      value={theme.bodyFont}
+                      onChange={(e) => handleTypographyChange('bodyFont', e.target.value)}
+                      className="w-full px-2.5 py-1.5 text-xs font-semibold bg-white border border-slate-300 rounded-lg text-slate-800 focus:outline-emerald-600"
+                    >
+                      {FONT_BODY_OPTIONS.map((font) => (
+                        <option key={font.id} value={font.id}>
+                          {font.label} ({font.category})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Monospace / Data Font */}
+                  <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
+                    <label
+                      htmlFor="mono-font-select"
+                      className="text-[11px] font-bold text-slate-700 flex items-center justify-between"
+                    >
+                      <span>Monospace / Data Font</span>
+                      <span className="text-[10px] font-mono text-emerald-700">{FONT_MONO_OPTIONS.length} fonts</span>
+                    </label>
+                    <select
+                      id="mono-font-select"
+                      aria-label="Monospace / Data Font"
+                      value={theme.monoFont}
+                      onChange={(e) => handleTypographyChange('monoFont', e.target.value)}
+                      className="w-full px-2.5 py-1.5 text-xs font-semibold bg-white border border-slate-300 rounded-lg text-slate-800 focus:outline-emerald-600"
+                    >
+                      {FONT_MONO_OPTIONS.map((font) => (
+                        <option key={font.id} value={font.id}>
+                          {font.label} ({font.category})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* 3. INDIVIDUAL TYPOGRAPHY STYLE CONTROLS */}
+                <div className="pt-3 border-t border-slate-200 space-y-3">
+                  <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                    Typography Scale &amp; Rhythm
+                  </h4>
+
+                  {/* Font Size Scale */}
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-bold text-slate-700 block">Font Size Scale</span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {FONT_SCALE_OPTIONS.map((opt) => {
+                        const active = String(theme.fontScale) === opt.scale;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => handleTypographyChange('fontScale', opt.scale)}
+                            data-testid={`font-scale-${opt.scale}`}
+                            className={`px-2.5 py-1.5 rounded-lg border text-left transition flex items-center justify-between ${
+                              active
+                                ? 'border-emerald-600 bg-emerald-50 text-emerald-900 font-bold'
+                                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            <span className="text-[11px]">{opt.label}</span>
+                            <span className="text-[10px] font-mono text-slate-500">{opt.badge}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Heading Weight & Heading Style */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-1.5">
+                      <span className="text-[11px] font-bold text-slate-700 block">Heading Weight</span>
+                      <div className="grid grid-cols-3 gap-1">
+                        {HEADING_WEIGHT_OPTIONS.map((w) => {
+                          const active = String(theme.headingWeight) === w.value;
+                          return (
+                            <button
+                              key={w.id}
+                              type="button"
+                              onClick={() => handleTypographyChange('headingWeight', w.value)}
+                              data-testid={`heading-weight-${w.value}`}
+                              className={`py-1.5 px-1 rounded-lg border text-[11px] font-mono transition ${
+                                active
+                                  ? 'border-emerald-600 bg-emerald-600 text-white font-bold'
+                                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                              }`}
+                              title={w.label}
+                            >
+                              {w.value}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <span className="text-[11px] font-bold text-slate-700 block">Heading Style</span>
+                      <div className="grid grid-cols-2 gap-1">
+                        {HEADING_STYLE_OPTIONS.map((st) => {
+                          const active = theme.headingStyle === st.value;
+                          return (
+                            <button
+                              key={st.id}
+                              type="button"
+                              onClick={() => handleTypographyChange('headingStyle', st.value)}
+                              data-testid={`heading-style-${st.value}`}
+                              className={`py-1.5 px-2 rounded-lg border text-[11px] transition ${
+                                st.value === 'italic' ? 'italic' : ''
+                              } ${
+                                active
+                                  ? 'border-emerald-600 bg-emerald-600 text-white font-bold'
+                                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                              }`}
+                            >
+                              {st.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Line Height Presets */}
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-bold text-slate-700 block">Line Height</span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {LINE_HEIGHT_OPTIONS.map((lh) => {
+                        const active = theme.lineHeightPreset === lh.id;
+                        return (
+                          <button
+                            key={lh.id}
+                            type="button"
+                            onClick={() => handleTypographyChange('lineHeightPreset', lh.id)}
+                            data-testid={`line-height-${lh.id}`}
+                            className={`px-2.5 py-1.5 rounded-lg border text-left transition flex items-center justify-between ${
+                              active
+                                ? 'border-emerald-600 bg-emerald-50 text-emerald-900 font-bold'
+                                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            <span className="text-[11px]">{lh.label}</span>
+                            <span className="text-[9px] font-mono text-slate-500">{lh.hint}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Letter Spacing Presets */}
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-bold text-slate-700 block">Letter Spacing</span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {LETTER_SPACING_OPTIONS.map((ls) => {
+                        const active = theme.letterSpacingPreset === ls.id;
+                        return (
+                          <button
+                            key={ls.id}
+                            type="button"
+                            onClick={() => handleTypographyChange('letterSpacingPreset', ls.id)}
+                            data-testid={`letter-spacing-${ls.id}`}
+                            className={`px-2.5 py-1.5 rounded-lg border text-left transition flex items-center justify-between ${
+                              active
+                                ? 'border-emerald-600 bg-emerald-50 text-emerald-900 font-bold'
+                                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            <span className="text-[11px]">{ls.label}</span>
+                            <span className="text-[9px] font-mono text-slate-500">{ls.hint}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* TAB 1: CURATED COLOR PACKS */}
           {activeTab === 'packs' && (
@@ -687,24 +1362,29 @@ export default function VisualCustomizerStudio() {
                         <span className="text-[10px] font-mono text-slate-400">Swatches:</span>
                         <div className="flex items-center space-x-1.5">
                           <span
+                            title="Primary Brand"
                             className="w-4 h-4 rounded-full border border-slate-300 shadow-2xs"
                             style={{ backgroundColor: pack.primary }}
                           />
                           <span
+                            title="Header & Footer"
                             className="w-4 h-4 rounded-full border border-slate-300 shadow-2xs"
                             style={{ backgroundColor: pack.navy }}
                           />
                           <span
-                            className="w-4 h-4 rounded-full border border-slate-300 shadow-2xs"
-                            style={{ backgroundColor: pack.secondary }}
-                          />
-                          <span
-                            className="w-4 h-4 rounded-full border border-slate-300 shadow-2xs"
-                            style={{ backgroundColor: pack.accent }}
-                          />
-                          <span
+                            title="Page Background"
                             className="w-4 h-4 rounded-full border border-slate-300 shadow-2xs"
                             style={{ backgroundColor: pack.background }}
+                          />
+                          <span
+                            title="Soft Section BG"
+                            className="w-4 h-4 rounded-full border border-slate-300 shadow-2xs"
+                            style={{ backgroundColor: pack.softBg }}
+                          />
+                          <span
+                            title="Card Surface"
+                            className="w-4 h-4 rounded-full border border-slate-300 shadow-2xs"
+                            style={{ backgroundColor: pack.surface }}
                           />
                         </div>
                       </div>
@@ -717,29 +1397,102 @@ export default function VisualCustomizerStudio() {
 
           {/* TAB 2: GRANULAR CUSTOM PALETTE */}
           {activeTab === 'palette' && (
-            <div className="space-y-4 flex-1">
+            <div className="space-y-4 flex-1" data-testid="palette-panel">
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                 <h3 className="font-serif font-bold text-sm text-slate-900">Fine-Tuned Palette Pickers</h3>
                 <span className="text-[10px] font-mono font-bold text-emerald-700 uppercase">Hex Precision</span>
               </div>
 
-              {/* Core Colors */}
+              {/* Surface & Background Colors Card */}
+              <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-3" data-testid="surface-background-card">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                    Surface &amp; Background Colors
+                  </h4>
+                  <span className="text-[10px] font-mono text-emerald-700 font-bold">Live Canvas</span>
+                </div>
+
+                {/* 1-Click Quick Background Themes */}
+                <div className="space-y-1.5">
+                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+                    Quick Background Themes
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {QUICK_BG_MOODS.map((mood) => {
+                      const active =
+                        theme.backgroundColor?.toUpperCase() === mood.backgroundColor.toUpperCase() &&
+                        theme.surfaceColor?.toUpperCase() === mood.surfaceColor.toUpperCase();
+                      return (
+                        <button
+                          key={mood.id}
+                          type="button"
+                          onClick={() => handleBackgroundMoodSelect(mood)}
+                          data-testid={`bg-mood-${mood.id}`}
+                          className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold transition ${
+                            active
+                              ? 'border-emerald-600 bg-emerald-50 text-emerald-900 shadow-2xs'
+                              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                          }`}
+                        >
+                          <span
+                            className="w-3 h-3 rounded-full border border-slate-300 flex-shrink-0"
+                            style={{ backgroundColor: mood.swatch }}
+                          />
+                          <span>{mood.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 4 Surface & Background Color Pickers */}
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { label: 'Page Background', key: 'backgroundColor', val: theme.backgroundColor || '#FFFFFF' },
+                    { label: 'Card Surface BG', key: 'surfaceColor', val: theme.surfaceColor || '#FFFFFF' },
+                    { label: 'Soft Section BG', key: 'softBgColor', val: theme.softBgColor || '#F5F7F6' },
+                    { label: 'Header & Footer BG', key: 'navyColor', val: theme.navyColor || '#071B2B' },
+                  ].map((item) => (
+                    <div key={item.key} className="p-2 bg-white rounded-xl border border-slate-200">
+                      <label className="text-[10px] font-bold text-slate-700 block mb-1 truncate" title={item.label}>
+                        {item.label}
+                      </label>
+                      <div className="flex items-center space-x-1.5">
+                        <input
+                          type="color"
+                          aria-label={item.label}
+                          value={/^#([0-9a-fA-F]{6})$/.test(item.val) ? item.val : '#FFFFFF'}
+                          onChange={(e) => handleColorChange(item.key, e.target.value)}
+                          className="w-6 h-6 rounded border border-slate-300 cursor-pointer flex-shrink-0"
+                        />
+                        <input
+                          type="text"
+                          aria-label={`${item.label} Hex`}
+                          value={item.val}
+                          onChange={(e) => handleColorChange(item.key, e.target.value)}
+                          className="w-full text-[11px] font-mono uppercase bg-slate-50 border border-slate-200 px-1.5 py-0.5 rounded"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Core Brand Colors */}
               <div>
                 <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Core Brand Colors</h4>
                 <div className="grid grid-cols-2 gap-2">
                   {[
                     { label: 'Primary Brand', key: 'primaryColor', val: theme.primaryColor },
                     { label: 'Secondary Dark', key: 'secondaryColor', val: theme.secondaryColor },
-                    { label: 'Deep Navy', key: 'navyColor', val: theme.navyColor },
                     { label: 'Accent Highlight', key: 'accentColor', val: theme.accentColor },
-                    { label: 'Background', key: 'backgroundColor', val: theme.backgroundColor },
                   ].map((item) => (
                     <div key={item.key} className="p-2 bg-slate-50 rounded-xl border border-slate-200">
                       <label className="text-[11px] font-bold text-slate-700 block mb-1">{item.label}</label>
                       <div className="flex items-center space-x-1.5">
                         <input
                           type="color"
-                          value={item.val}
+                          value={/^#([0-9a-fA-F]{6})$/.test(item.val) ? item.val : '#008F5A'}
                           onChange={(e) => handleColorChange(item.key, e.target.value)}
                           className="w-6 h-6 rounded border border-slate-300 cursor-pointer"
                         />
@@ -896,36 +1649,45 @@ export default function VisualCustomizerStudio() {
                 {presets.map((preset) => (
                   <div
                     key={preset.id}
-                    className="p-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50/60 transition flex flex-col justify-between space-y-2"
+                    className="p-3.5 rounded-2xl border border-slate-200 bg-white hover:border-emerald-300 hover:bg-slate-50/60 transition flex flex-col justify-between space-y-2 shadow-2xs"
                   >
                     <div className="flex items-start justify-between">
                       <div>
                         <div className="flex items-center space-x-2">
                           <span className="font-serif font-bold text-sm text-slate-900">{preset.name}</span>
                           <span
-                            className={`text-[9px] font-mono font-bold px-1.5 py-0.5 rounded ${
+                            className={`text-[9px] font-mono font-bold px-2 py-0.5 rounded-full border ${
                               preset.badge === 'CUSTOM'
-                                ? 'bg-purple-100 text-purple-800'
-                                : 'bg-slate-100 text-slate-700'
+                                ? 'bg-purple-50 text-purple-700 border-purple-200'
+                                : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                             }`}
                           >
                             {preset.badge}
                           </span>
                         </div>
-                        <p className="text-xs text-slate-500 mt-0.5">{preset.tagline}</p>
+                        <p className="text-xs text-slate-500 mt-1">{preset.tagline}</p>
                       </div>
                     </div>
 
                     <div className="flex items-center justify-between pt-2 border-t border-slate-100">
                       <div className="flex items-center space-x-1.5">
                         <span
+                          title="Brand Accent"
                           className="w-3.5 h-3.5 rounded-full border border-slate-300"
                           style={{ backgroundColor: preset.primaryColor }}
                         />
                         <span
+                          title="Header & Footer"
                           className="w-3.5 h-3.5 rounded-full border border-slate-300"
                           style={{ backgroundColor: preset.navyColor }}
                         />
+                        {preset.theme?.backgroundColor && (
+                          <span
+                            title="Page Background"
+                            className="w-3.5 h-3.5 rounded-full border border-slate-300"
+                            style={{ backgroundColor: preset.theme.backgroundColor }}
+                          />
+                        )}
                       </div>
 
                       <div className="flex items-center space-x-2">
@@ -933,7 +1695,7 @@ export default function VisualCustomizerStudio() {
                           <button
                             type="button"
                             onClick={() => handleDeletePreset(preset.id, preset.name)}
-                            className="text-red-500 hover:text-red-700 p-1"
+                            className="text-rose-500 hover:text-rose-700 p-1 rounded-lg hover:bg-rose-50 transition"
                             title="Delete custom preset"
                           >
                             <Trash2 size={13} />
@@ -942,7 +1704,7 @@ export default function VisualCustomizerStudio() {
                         <button
                           type="button"
                           onClick={() => handleApplyPresetClick(preset)}
-                          className="px-3 py-1 bg-slate-900 hover:bg-emerald-600 text-white text-xs font-bold rounded-lg transition"
+                          className="px-3 py-1 bg-slate-900 hover:bg-emerald-600 text-white text-xs font-bold rounded-xl transition"
                         >
                           Apply Template
                         </button>

@@ -173,11 +173,30 @@ model Article {
   sourceAttribution  String?
   sourceName         String?
   sourceUrl          String?
+  originalSourceTitle   String?
+  originalSourceContent String?                @db.Text
+  sourceContentStatus   String                 @default("PARTIAL_SOURCE") // FULL_SOURCE, PARTIAL_SOURCE, SOURCE_UNAVAILABLE, EXTRACTION_FAILED
+  sourceExtractedAt     DateTime?
+  originalLanguage      String                 @default("en")
+  stateName             String?
+  districtName          String?
+  relevanceStatus       String                 @default("RELEVANT") // RELEVANT, IRRELEVANT, NEEDS_EDITORIAL_REVIEW
+  editorialReadiness    String                 @default("NEEDS_EDITORIAL_REVIEW") // PROCESSING, NEEDS_SOURCE, PARTIAL_SOURCE, NEEDS_EDITORIAL_REVIEW, READY_FOR_REVIEW, READY_FOR_PUBLICATION, PUBLISHED, REJECTED
+  imageStatus           String                 @default("PLACEHOLDER") // APPROVED_ORIGINAL, RIGHTS_REVIEW_REQUIRED, IMAGE_UNAVAILABLE, PLACEHOLDER
+  imageRightsStatus     String                 @default("IMAGE_UNAVAILABLE")
+  imageAttribution      String?
+  factCheckStatus       String                 @default("UNCHECKED") // VERIFIED, UNSUPPORTED_CLAIM, NUMERIC_MISMATCH, DATE_MISMATCH, ENTITY_MISMATCH, LOCATION_MISMATCH, NEEDS_HUMAN_REVIEW, UNCHECKED
+  factCheckDetails      String?                @db.Text // JSON evidence & proposed corrections
+  isAiGenerated         Boolean                @default(false)
   isFeatured         Boolean                 @default(false)
   isTrending         Boolean                 @default(false)
   isBreaking         Boolean                 @default(false)
   isDeleted          Boolean                 @default(false)
   viewCount          Int                     @default(0)
+  countryCode        String?                 // ISO 3166-1 alpha-2 for geographic classification
+  continent          String?                 // For worldwide articles
+  realEstateCategory String?                 // Residential, Commercial, REIT, etc.
+  priorityLevel      Int                     @default(5) // 1=highest (India national RE), 7=lowest (intl regional)
   tags               ArticleTag[]
   images             ArticleImage[]
   scheduledPost      ScheduledPost?
@@ -340,5 +359,495 @@ model AuditLog {
 
   @@index([action])
   @@index([entityType])
+  @@index([createdAt])
+}
+
+// =========================================================================
+// INDIA AI NEWS INTELLIGENCE & AUTOMATION ENGINE MODELS (PHASE B)
+// =========================================================================
+
+model GeoState {
+  id               String        @id @default(cuid())
+  name             String        @unique
+  stateCode        String        @unique // e.g. IN-TN, IN-MH, IN-DL
+  lgdCode          String        @unique // Official LGD State/UT code
+  regionType       String        @default("STATE") // STATE | UT
+  aliases          String?       @db.Text // JSON array of aliases
+  localNames       String?       @db.Text // JSON object { lang: name }
+  transliterations String?       @db.Text // JSON array
+  primaryLanguages String?       @db.Text // JSON array e.g. ["ta","en"]
+  isActive         Boolean       @default(true)
+  lastVerifiedAt   DateTime      @default(now())
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  districts        GeoDistrict[]
+
+  @@index([stateCode])
+  @@index([isActive])
+}
+
+model GeoDistrict {
+  id                  String           @id @default(cuid())
+  stateId             String
+  state               GeoState         @relation(fields: [stateId], references: [id], onDelete: Cascade)
+  name                String
+  lgdCode             String           @unique
+  aliases             String?          @db.Text // JSON array
+  localNames          String?          @db.Text // JSON object { lang: name }
+  transliterations    String?          @db.Text // JSON array
+  majorCities         String?          @db.Text // JSON array of cities/towns/taluks
+  scanStatus          String           @default("NEEDS_SOURCE") // PENDING, QUEUED, SCANNING, NEWS_FOUND, NO_NEWS_FOUND, SOURCE_FAILURE, NEEDS_SOURCE, PARTIALLY_COVERED, COVERED
+  discoveryOutcome    String           @default("NOT_SCANNED") // NEWS_FOUND, NO_NEWS_FOUND, NOT_SCANNED, RELEVANT_NEWS_REJECTED, COLLECTION_FAILED
+  sourceDiversityScore Int             @default(0)
+  coverageConfidence  Float            @default(0.0)
+  lastScannedAt       DateTime?
+  lastSuccessAt       DateTime?
+  lastNewsPublishedAt DateTime?
+  nextRetryAt         DateTime?
+  consecutiveFailures Int              @default(0)
+  lastError           String?          @db.Text
+  geoMatchEvidence    String?          @db.Text
+  isActive            Boolean          @default(true)
+  lastVerifiedAt      DateTime         @default(now())
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+  queries             DiscoveryQuery[]
+  rawItems            RawNewsItem[]
+  sourceMappings      DistrictSourceMapping[]
+
+  @@unique([stateId, name])
+  @@index([scanStatus])
+  @@index([isActive])
+  @@index([stateId])
+}
+
+model NewsSource {
+  id                  String        @id @default(cuid())
+  name                String        @unique
+  baseUrl             String
+  feedUrl             String?
+  sourceType          String        @default("RSS") // RSS, GDELT, API, GOV_RERA, HOUSING_DEPT, INFRA_AUTH, PUBLISHER
+  allowedDomains      String?       @db.Text // JSON array of allowlisted domains for SSRF safety
+  language            String        @default("en")
+  stateCode           String?       // Optional state focus e.g. IN-TN
+  credibilityScore    Float         @default(0.8) // 0.0 - 1.0
+  pollIntervalMinutes Int           @default(10)
+  rateLimitPerMinute  Int           @default(30)
+  robotsAllowed       Boolean       @default(true)
+  isEnabled           Boolean       @default(true)
+  lastPolledAt        DateTime?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  countryCode         String?       // For non-India sources once worldwide is live
+  category            String?       @default("GENERAL") // NATIONAL, REGIONAL, REALTY, FINANCE, GOVERNMENT
+  health              SourceHealth?
+  rawItems            RawNewsItem[]
+  districtMappings    DistrictSourceMapping[]
+
+  @@index([sourceType])
+  @@index([isEnabled])
+}
+
+model DistrictSourceMapping {
+  id                 String      @id @default(cuid())
+  districtId         String
+  district           GeoDistrict @relation(fields: [districtId], references: [id], onDelete: Cascade)
+  sourceId           String
+  source             NewsSource  @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  scope              String      @default("STATE") // NATIONAL, STATE, REGIONAL, DISTRICT
+  supportedLanguages String?     @db.Text // JSON array e.g. ["en","ta"]
+  isVerified         Boolean     @default(true)
+  verifiedAt         DateTime    @default(now())
+  lastFetchedAt      DateTime?
+  lastMatchedAt      DateTime?
+  matchCount         Int         @default(0)
+  failureCount       Int         @default(0)
+  confidence         Float       @default(0.75)
+  notes              String?     @db.Text
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  @@unique([districtId, sourceId])
+  @@index([districtId])
+  @@index([sourceId])
+  @@index([scope])
+  @@index([isVerified])
+}
+
+model SourceHealth {
+  id                  String     @id @default(cuid())
+  sourceId            String     @unique
+  source              NewsSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  status              String     @default("NEVER_TESTED") // HEALTHY, DEGRADED, UNAVAILABLE, NEVER_TESTED, ROBOTS_BLOCKED, INVALID_FEED
+  lastSuccessAt       DateTime?
+  lastFailureAt       DateTime?
+  lastHttpStatus      Int?
+  lastErrorMessage    String?    @db.Text
+  consecutiveFailures Int        @default(0)
+  avgLatencyMs        Int        @default(0)
+  totalFetched        Int        @default(0)
+  feedItemCount       Int        @default(0)
+  relevantItemCount   Int        @default(0)
+  robotsAllowed       Boolean    @default(true)
+  etag                String?
+  lastModified        String?
+  cooldownUntil       DateTime?
+  updatedAt           DateTime   @updatedAt
+}
+
+model DiscoveryQuery {
+  id             String       @id @default(cuid())
+  districtId     String?
+  district       GeoDistrict? @relation(fields: [districtId], references: [id], onDelete: Cascade)
+  language       String       @default("en")
+  templateKey    String
+  queryText      String
+  lastExecutedAt DateTime?
+  nextRunAt      DateTime?
+  hitCount       Int          @default(0)
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+
+  @@index([districtId])
+  @@index([language])
+  @@index([isActive])
+}
+
+model ScrapeRun {
+  id                   String        @id @default(cuid())
+  runType              String        @default("SCHEDULED_10M") // SCHEDULED_10M, MANUAL, RETRY, SHADOW
+  status               String        @default("RUNNING") // RUNNING, COMPLETED, FAILED, LOCKED_SKIPPED
+  startedAt            DateTime      @default(now())
+  completedAt          DateTime?
+  totalStates          Int           @default(0)
+  totalDistricts       Int           @default(0)
+  districtsScanned     Int           @default(0)
+  districtsNoNews      Int           @default(0)
+  districtsFailed      Int           @default(0)
+  newsDiscovered       Int           @default(0)
+  relevantSelected     Int           @default(0)
+  duplicatesDetected   Int           @default(0)
+  translationsDone     Int           @default(0)
+  imagesExtracted      Int           @default(0)
+  imagesRightsReview   Int           @default(0)
+  draftsGenerated      Int           @default(0)
+  verificationRequired Int           @default(0)
+  aiProvider           String?
+  estimatedCostUsd     Float         @default(0)
+  errorLog             String?       @db.Text
+  rawItems             RawNewsItem[]
+
+  @@index([status])
+  @@index([startedAt])
+}
+
+model NewsStoryCluster {
+  id                String        @id @default(cuid())
+  canonicalTitle    String
+  primaryUrl        String
+  centroidEmbedding String?       @db.Text // JSON float array
+  storyCount        Int           @default(1)
+  importanceScore   Float         @default(0)
+  firstSeenAt       DateTime      @default(now())
+  lastSeenAt        DateTime      @default(now())
+  rawItems          RawNewsItem[]
+
+  @@index([importanceScore])
+}
+
+model RawNewsItem {
+  id               String               @id @default(cuid())
+  scrapeRunId      String?
+  scrapeRun        ScrapeRun?           @relation(fields: [scrapeRunId], references: [id], onDelete: SetNull)
+  sourceId         String?
+  source           NewsSource?          @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  districtId       String?
+  district         GeoDistrict?         @relation(fields: [districtId], references: [id], onDelete: SetNull)
+  clusterId        String?
+  cluster          NewsStoryCluster?    @relation(fields: [clusterId], references: [id], onDelete: SetNull)
+  sourceUrl        String               @unique
+  canonicalUrl     String?
+  title            String
+  rawContent       String?              @db.Text
+  rawSnippet       String?              @db.Text
+  detectedLanguage String               @default("en")
+  publishedAt      DateTime?
+  discoveredAt     DateTime             @default(now())
+  contentHash      String?
+  isDuplicate      Boolean              @default(false)
+  isRelevant       Boolean              @default(false)
+  relevanceReason  String?              @db.Text
+  importanceScore  Float                @default(0)
+  status           String               @default("DISCOVERED") // DISCOVERED, TRANSLATED, NEEDS_VERIFICATION, EXCLUDED, DRAFT_CREATED, FAILED
+  translation      TranslationRecord?
+  imageAsset       NewsImageAsset?
+  aiAnalysis       AIAnalysis?
+  editorial        EditorialGeneration?
+
+  @@index([canonicalUrl])
+  @@index([contentHash])
+  @@index([status])
+  @@index([districtId])
+  @@index([detectedLanguage])
+}
+
+model TranslationRecord {
+  id                 String      @id @default(cuid())
+  rawItemId          String      @unique
+  rawItem            RawNewsItem @relation(fields: [rawItemId], references: [id], onDelete: Cascade)
+  sourceLanguage     String
+  targetLanguage     String      @default("en")
+  originalTitle      String
+  originalContent    String?     @db.Text
+  translatedTitle    String
+  translatedContent  String?     @db.Text
+  confidenceScore    Float       @default(1.0)
+  glossaryTermsUsed  String?     @db.Text // JSON
+  verificationIssues String?     @db.Text // JSON
+  status             String      @default("VERIFIED") // VERIFIED, NEEDS_VERIFICATION, FAILED
+  createdAt          DateTime    @default(now())
+}
+
+model NewsImageAsset {
+  id               String      @id @default(cuid())
+  rawItemId        String      @unique
+  rawItem          RawNewsItem @relation(fields: [rawItemId], references: [id], onDelete: Cascade)
+  sourceUrl        String?
+  storedUrl        String?
+  extractionSource String?     // media:content, enclosure, og:image, twitter:image, schema_org, featured
+  mimeType         String?
+  width            Int?
+  height           Int?
+  fileSize         Int?
+  imageHash        String?
+  attribution      String?
+  credit           String?
+  rightsStatus     String      @default("IMAGE_UNAVAILABLE") // PERMITTED, RIGHTS_REVIEW_REQUIRED, IMAGE_UNAVAILABLE
+  isValid          Boolean     @default(false)
+  createdAt        DateTime    @default(now())
+
+  @@index([rightsStatus])
+  @@index([imageHash])
+}
+
+model AIAnalysis {
+  id                     String      @id @default(cuid())
+  rawItemId              String      @unique
+  rawItem                RawNewsItem @relation(fields: [rawItemId], references: [id], onDelete: Cascade)
+  isRealEstate           Boolean     @default(false)
+  realEstateCategory     String?
+  relevanceScore         Float       @default(0)
+  verifiedCountry        String?     @default("India")
+  verifiedState          String?
+  verifiedDistrict       String?
+  verifiedCity           String?
+  realEstateImpactScore  Float       @default(0)
+  indiaRelevanceScore    Float       @default(0)
+  economicImpactScore    Float       @default(0)
+  sourceCredibilityScore Float       @default(0)
+  freshnessScore         Float       @default(0)
+  overallImportanceScore Float       @default(0)
+  embeddingVector        String?     @db.Text // JSON float array
+  aiProvider             String?
+  tokensUsed             Int         @default(0)
+  estimatedCostUsd       Float       @default(0)
+  createdAt              DateTime    @default(now())
+}
+
+model EditorialGeneration {
+  id                 String      @id @default(cuid())
+  rawItemId          String      @unique
+  rawItem            RawNewsItem @relation(fields: [rawItemId], references: [id], onDelete: Cascade)
+  articleId          String?
+  generatedTitle     String
+  generatedSlug      String
+  shortDescription   String      @db.Text
+  generatedContent   String      @db.Text
+  seoTitle           String
+  seoDescription     String
+  categoryName       String
+  tags               String?     @db.Text // JSON array
+  qualityScore       Float       @default(0)
+  qualityIssues      String?     @db.Text // JSON array
+  verificationStatus String      @default("READY_FOR_DRAFT") // READY_FOR_DRAFT, NEEDS_VERIFICATION, REJECTED
+  status             String      @default("SAVED_AS_DRAFT") // SAVED_AS_DRAFT, SKIPPED, FAILED
+  createdAt          DateTime    @default(now())
+
+  @@index([verificationStatus])
+  @@index([articleId])
+}
+
+model AIBudgetConfig {
+  id                  String   @id @default("default")
+  aiEnabled           Boolean  @default(true)
+  dailyBudgetUsd      Float?
+  monthlyBudgetUsd    Float?
+  budgetSafetyPercent Int      @default(80)
+  maxCallsPerArticle  Int      @default(2)
+  updatedBy           String?
+  updatedAt           DateTime @updatedAt
+}
+
+model AIUsageLedger {
+  id               String   @id @default(cuid())
+  provider         String
+  model            String
+  operationType    String // TRANSLATION, CLASSIFICATION, EDITORIAL_SEO, HEALTH_PROBE
+  articleId        String?
+  sourceId         String?
+  promptTokens     Int      @default(0)
+  completionTokens Int      @default(0)
+  totalTokens      Int      @default(0)
+  estimatedCostUsd Float    @default(0)
+  costVerified     Boolean  @default(true)
+  status           String // SUCCESS, CACHED, BLOCKED_BUDGET, BLOCKED_DISABLED, BLOCKED_CALL_LIMIT, ERROR_401, ERROR_429, ERROR_5XX, ERROR_TIMEOUT, ERROR_INVALID_JSON
+  errorCategory    String?
+  latencyMs        Int?
+  createdAt        DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([operationType])
+  @@index([status])
+  @@index([articleId])
+}
+
+model AICacheEntry {
+  id             String   @id @default(cuid())
+  cacheKey       String   @unique
+  operationType  String
+  contentHash    String
+  sourceLanguage String   @default("en")
+  targetLanguage String   @default("en")
+  model          String
+  promptVersion  String   @default("v1")
+  schemaVersion  String   @default("v1")
+  responseJson   String   @db.Text
+  tokensSaved    Int      @default(0)
+  hitCount       Int      @default(0)
+  createdAt      DateTime @default(now())
+  lastHitAt      DateTime @default(now())
+
+  @@index([contentHash])
+  @@index([operationType])
+}
+
+model AIBudgetPeriod {
+  id          String   @id @default(cuid())
+  periodType  String // DAILY, MONTHLY
+  periodKey   String // YYYY-MM-DD or YYYY-MM
+  spentUsd    Float    @default(0)
+  reservedUsd Float    @default(0)
+  updatedAt   DateTime @updatedAt
+
+  @@unique([periodType, periodKey])
+  @@index([periodKey])
+}
+
+model AIBudgetReservation {
+  id               String    @id @default(cuid())
+  idempotencyKey   String    @unique
+  dailyPeriodKey   String
+  monthlyPeriodKey String
+  operationType    String
+  articleId        String?
+  reservedUsd      Float
+  actualUsd        Float     @default(0)
+  status           String    @default("RESERVED") // RESERVED, COMPLETED, FAILED, RELEASED
+  expiresAt        DateTime
+  reconciledAt     DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([status, expiresAt])
+  @@index([articleId])
+}
+
+model GeoCountry {
+  id               String        @id @default(cuid())
+  name             String        @unique
+  iso2             String        @unique   // ISO 3166-1 alpha-2
+  iso3             String        @unique   // ISO 3166-1 alpha-3
+  continent        String                  // Asia, Europe, North America, South America, Africa, Oceania, Middle East
+  region           String?                 // South Asia, Southeast Asia, Gulf, etc.
+  aliases          String?       @db.Text  // JSON array
+  localNames       String?       @db.Text  // JSON object { lang: name }
+  primaryLanguages String?       @db.Text  // JSON array
+  currencyCode     String?                 // INR, USD, AED, etc.
+  timeZone         String?                 // Asia/Kolkata, etc.
+  isActive         Boolean       @default(true)
+  isPrimary           Boolean       @default(false) // true for India
+  coverageStatus      String        @default("NOT_MAPPED") // NOT_MAPPED, MAPPED, SOURCE_CONFIGURED, SOURCE_TESTED, SOURCE_RESPONDING, NEWS_FOUND, NO_NEWS_FOUND, SOURCE_FAILED, COVERAGE_VERIFIED
+  sourceHealthStatus  String        @default("NEVER_TESTED") // NEVER_TESTED, HEALTHY, DEGRADED, UNAVAILABLE, INVALID_FEED, ROBOTS_BLOCKED
+  discoveryOutcome    String        @default("NOT_SCANNED") // NEWS_FOUND, NO_NEWS_FOUND, NOT_SCANNED, RELEVANT_NEWS_REJECTED, COLLECTION_FAILED
+  lastNewsPublishedAt DateTime?
+  lastVerifiedAt      DateTime      @default(now())
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  sources          WorldwideNewsSource[]
+
+  @@index([continent])
+  @@index([coverageStatus])
+  @@index([isPrimary])
+}
+
+model WorldwideNewsSource {
+  id                  String       @id @default(cuid())
+  name                String       @unique
+  baseUrl             String
+  feedUrl             String?
+  sourceType          String       @default("RSS") // RSS, API, GOV, PUBLISHER
+  countryId           String?
+  country             GeoCountry?  @relation(fields: [countryId], references: [id], onDelete: SetNull)
+  continent           String?
+  language            String       @default("en")
+  category            String       @default("GENERAL") // NATIONAL, REGIONAL, REALTY, FINANCE, GOVERNMENT, REIT, DEVELOPER, RESEARCH
+  credibilityScore    Float        @default(0.80)
+  pollIntervalMinutes Int          @default(30)
+  rateLimitPerMinute  Int          @default(20)
+  robotsAllowed       Boolean      @default(true)
+  robotsCheckedAt     DateTime?
+  termsStatus         String       @default("UNKNOWN") // UNKNOWN, PERMITTED, RESTRICTED
+  isEnabled           Boolean      @default(true)
+  lastPolledAt        DateTime?
+  lastSuccessAt       DateTime?
+  lastFailureAt       DateTime?
+  lastHttpStatus      Int?
+  lastErrorMessage    String?      @db.Text
+  feedItemCount       Int          @default(0)
+  relevantItemCount   Int          @default(0)
+  lastPublishedAt     DateTime?    // last article timestamp from feed
+  consecutiveFailures Int          @default(0)
+  totalFetched        Int          @default(0)
+  sourceConfidence    Float        @default(0.5)
+  healthStatus        String       @default("NEVER_TESTED") // HEALTHY, DEGRADED, UNAVAILABLE, NEVER_TESTED, ROBOTS_BLOCKED, INVALID_FEED
+  etag                String?
+  lastModified        String?
+  cooldownUntil       DateTime?
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  @@index([sourceType])
+  @@index([isEnabled])
+  @@index([countryId])
+  @@index([continent])
+}
+
+model GeoImportLog {
+  id               String   @id @default(cuid())
+  importType       String   // LGD_SYNC, COUNTRY_IMPORT, SOURCE_DISCOVERY
+  status           String   // STARTED, COMPLETED, FAILED
+  details          String?  @db.Text // JSON
+  statesAdded      Int      @default(0)
+  statesUpdated    Int      @default(0)
+  districtsAdded   Int      @default(0)
+  districtsUpdated Int      @default(0)
+  countriesAdded   Int      @default(0)
+  countriesUpdated Int      @default(0)
+  sourcesAdded     Int      @default(0)
+  sourcesUpdated   Int      @default(0)
+  errors           String?  @db.Text // JSON array of errors
+  createdAt        DateTime @default(now())
+
+  @@index([importType])
   @@index([createdAt])
 }

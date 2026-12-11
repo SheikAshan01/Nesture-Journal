@@ -1,31 +1,21 @@
-import { NextResponse } from 'next/server';
-import prisma from '@/lib/db';
+import { NextRequest, NextResponse } from 'next/server';
+import { getLiveMarketOverview } from '@/lib/market/live-market';
 
 export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
-    const marketData = await prisma.marketData.findMany({
-      orderBy: { symbol: 'asc' },
-    });
+    const range = req.nextUrl.searchParams.get('range');
+    const overview = await getLiveMarketOverview(range);
 
-    const stocks = marketData.filter((m) => m.category === 'STOCK');
-    const index = marketData.find((m) => m.category === 'INDEX');
-    const kpis = marketData.filter((m) => m.category.startsWith('KPI_'));
-
-    return NextResponse.json({
-      notice: 'DEMO DATA — NOT LIVE MARKET INFORMATION.',
-      stocks,
-      index: index
-        ? {
-            ...index,
-            dataPoints: index.dataPoints ? JSON.parse(index.dataPoints) : [],
-          }
-        : null,
-      kpis,
+    return NextResponse.json(overview, {
+      headers: {
+        'Cache-Control': 'no-store, max-age=0',
+      },
     });
   } catch (error: any) {
-    console.error('Market data fetch error:', error);
-    return NextResponse.json({ error: 'Failed to retrieve market data' }, { status: 500 });
+    console.error('Live market data fetch error:', error);
+    return NextResponse.json({ error: 'Failed to retrieve live market data' }, { status: 500 });
   }
 }

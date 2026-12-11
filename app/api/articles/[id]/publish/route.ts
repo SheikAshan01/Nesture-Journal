@@ -1,52 +1,121 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
 import prisma from '@/lib/db';
-import { getCurrentUser, hasPermission } from '@/lib/auth/session';
 import { logAuditEvent } from '@/lib/auth/audit';
+import { requireApiAuth, safeServerError } from '@/lib/security/api-helpers';
+import { getClientIp } from '@/lib/security/rate-limit';
+
+const PublishToggleSchema = z.object({
+  action: z.enum(['PUBLISH', 'UNPUBLISH', 'ARCHIVE']),
+  countryCode: z.string().max(10).optional(),
+  stateName: z.string().max(120).nullable().optional(),
+  districtName: z.string().max(120).nullable().optional(),
+  continent: z.string().max(60).nullable().optional(),
+  categoryId: z.string().max(100).optional(),
+});
 
 export async function POST(
   req: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
-    const user = await getCurrentUser();
-    if (!user || !hasPermission(user, 'article:publish')) {
-      return NextResponse.json({ error: 'Unauthorized to publish articles' }, { status: 401 });
-    }
+    const auth = await requireApiAuth({ permission: 'article:publish' });
+    if (auth.errorResponse) return auth.errorResponse;
 
     const { id } = params;
-    const body = await req.json();
-    const { action } = body; // 'PUBLISH', 'UNPUBLISH', 'ARCHIVE'
+    const body = await req.json().catch(() => null);
+    const parsed = PublishToggleSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Invalid publish action payload' }, { status: 400 });
+    }
+
+    const { action, countryCode, stateName, districtName, continent, categoryId } = parsed.data;
+
+    const existing = await prisma.article.findUnique({ where: { id } });
+    if (!existing) {
+      return NextResponse.json({ error: 'Article not found' }, { status: 404 });
+    }
+
+    if (action === 'PUBLISH' && existing.relevanceStatus === 'IRRELEVANT') {
+      return NextResponse.json(
+        { error: 'Cannot publish an article marked IRRELEVANT to Real Estate.' },
+        { status: 400 }
+      );
+    }
 
     let newStatus = 'PUBLISHED';
-    let publicationDate: Date | null = new Date();
+    let publicationDate: Date | null = existing.publicationDate || new Date();
+    let editorialReadiness = 'PUBLISHED';
 
     if (action === 'UNPUBLISH') {
       newStatus = 'DRAFT';
       publicationDate = null;
+      editorialReadiness = 'READY_FOR_REVIEW';
     } else if (action === 'ARCHIVE') {
       newStatus = 'ARCHIVED';
+      editorialReadiness = 'REJECTED';
     }
+
+    const nextCountry =
+      countryCode !== undefined
+        ? (countryCode || 'IN').toString().trim().toUpperCase()
+        : (existing.countryCode || 'IN').toUpperCase();
+    const nextState =
+      stateName !== undefined
+        ? stateName
+          ? stateName.toString().trim()
+          : null
+        : existing.stateName || (nextCountry === 'IN' ? 'All India (National)' : 'National');
+    const nextDistrict =
+      districtName !== undefined
+        ? districtName
+          ? districtName.toString().trim()
+          : null
+        : existing.districtName || nextState;
+    const nextContinent =
+      continent !== undefined
+        ? continent
+        : existing.continent || (nextCountry === 'IN' ? 'Asia' : 'Global');
 
     const article = await prisma.article.update({
       where: { id },
       data: {
         status: newStatus,
-        publicationDate: publicationDate ? publicationDate : undefined,
+        editorialReadiness,
+        publicationDate: action === 'UNPUBLISH' ? null : publicationDate,
+        countryCode: nextCountry,
+        stateName: nextState,
+        districtName: nextDistrict,
+        continent: nextContinent,
+        categoryId: categoryId || existing.categoryId,
+      },
+      include: {
+        category: true,
+        author: true,
       },
     });
 
     await logAuditEvent({
-      userId: user.id,
+      userId: auth.user.id,
       action: `ARTICLE_${action}`,
       entityType: 'Article',
       entityId: id,
-      details: { newStatus },
+      details: {
+        newStatus,
+        countryCode: article.countryCode,
+        stateName: article.stateName,
+        districtName: article.districtName,
+      },
+      ipAddress: getClientIp(req),
     });
 
     try {
       revalidatePath('/', 'layout');
       revalidatePath('/articles');
+      if (article.category?.slug) {
+        revalidatePath(`/category/${article.category.slug}`);
+      }
       if (article.slug) {
         revalidatePath(`/articles/${article.slug}`);
       }
@@ -55,8 +124,8 @@ export async function POST(
     }
 
     return NextResponse.json({ success: true, article });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Publish toggle error:', error);
-    return NextResponse.json({ error: 'Failed to update publishing status' }, { status: 500 });
+    return safeServerError('Failed to update publishing status');
   }
 }

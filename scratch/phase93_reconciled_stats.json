@@ -1,0 +1,284 @@
+{
+  "statesAndUTs": {
+    "total": 36,
+    "states": 28,
+    "uts": 8
+  },
+  "districts": {
+    "active": 790,
+    "inactiveHistorical": 3,
+    "withVerifiedSources": 790,
+    "scanned": 790,
+    "notYetScanned": 0
+  },
+  "mappings": {
+    "totalAll": 18801,
+    "totalVerified": 17824,
+    "verifiedPerDistrict": {
+      "min": 20,
+      "avg": 22.56,
+      "median": 22.0,
+      "max": 27
+    },
+    "allPerDistrict": {
+      "min": 21,
+      "avg": 23.8,
+      "median": 24.0,
+      "max": 28
+    }
+  },
+  "indiaSources": {
+    "total": 115,
+    "enabled": 113,
+    "health": {
+      "HEALTHY": 110,
+      "DEGRADED": 2,
+      "INVALID_FEED": 3
+    }
+  },
+  "districtScanStatus": {
+    "COVERED": 124,
+    "NO_NEWS_FOUND": 67,
+    "PARTIALLY_COVERED": 599
+  },
+  "districtDiscoveryOutcome": {
+    "NEWS_FOUND": 125,
+    "NO_NEWS_FOUND": 665
+  },
+  "specialUTs": {
+    "IN-LA": {
+      "stateName": "Ladakh",
+      "districts": [
+        {
+          "name": "Changthang",
+          "lgdCode": "798",
+          "scanStatus": "NO_NEWS_FOUND",
+          "discoveryOutcome": "NO_NEWS_FOUND",
+          "verifiedMappings": 22,
+          "scopes": [
+            "NATIONAL",
+            "REGIONAL"
+          ]
+        },
+        {
+          "name": "Leh Ladakh",
+          "lgdCode": "9",
+          "scanStatus": "PARTIALLY_COVERED",
+          "discoveryOutcome": "NO_NEWS_FOUND",
+          "verifiedMappings": 22,
+          "scopes": [
+            "DISTRICT",
+            "NATIONAL",
+            "REGIONAL"
+          ]
+        },
+        {
+          "name": "Kargil",
+          "lgdCode": "6",
+          "scanStatus": "COVERED",
+          "discoveryOutcome": "NEWS_FOUND",
+          "verifiedMappings": 22,
+          "scopes": [
+            "DISTRICT",
+            "NATIONAL",
+            "REGIONAL"
+          ]
+        },
+        {
+          "name": "Sham",
+          "lgdCode": "797",
+          "scanStatus": "NO_NEWS_FOUND",
+          "discoveryOutcome": "NO_NEWS_FOUND",
+          "verifiedMappings": 22,
+          "scopes": [
+            "NATIONAL",
+            "REGIONAL"
+          ]
+        },
+        {
+          "name": "Drass",
+          "lgdCode": "801",
+          "scanStatus": "NO_NEWS_FOUND",
+          "discoveryOutcome": "NO_NEWS_FOUND",
+          "verifiedMappings": 22,
+          "scopes": [
+            "NATIONAL",
+            "REGIONAL"
+          ]
+        },
+        {
+          "name": "Nubra",
+          "lgdCode": "799",
+          "scanStatus": "NO_NEWS_FOUND",
+          "discoveryOutcome": "NO_NEWS_FOUND",
+          "verifiedMappings": 22,
+          "scopes": [
+            "NATIONAL",
+            "REGIONAL"
+          ]
+        },
+        {
+          "name": "Zanskar",
+          "lgdCode": "800",
+          "scanStatus": "NO_NEWS_FOUND",
+          "discoveryOutcome": "NO_NEWS_FOUND",
+          "verifiedMappings": 22,
+          "scopes": [
+            "NATIONAL",
+            "REGIONAL"
+          ]
+        },
+        {
+          "name": "Sankoo",
+          "lgdCode": "802",
+          "scanStatus": "NO_NEWS_FOUND",
+          "discoveryOutcome": "NO_NEWS_FOUND",
+          "verifiedMappings": 22,
+          "scopes": [
+            "NATIONAL",
+            "REGIONAL"
+          ]
+        }
+      ]
+    },
+    "IN-LD": {
+      "stateName": "Lakshadweep",
+      "districts": [
+        {
+          "name": "Lakshadweep District",
+          "lgdCode": "553",
+          "scanStatus": "NO_NEWS_FOUND",
+          "discoveryOutcome": "NO_NEWS_FOUND",
+          "verifiedMappings": 20,
+          "scopes": [
+            "NATIONAL",
+            "REGIONAL"
+          ]
+        }
+      ]
+    },
+    "IN-DN": {
+      "stateName": "Dadra and Nagar Haveli and Daman and Diu",
+      "districts": [
+        {
+          "name": "Diu",
+          "lgdCode": "464",
+          "scanStatus": "NO_NEWS_FOUND",
+          "discoveryOutcome": "NO_NEWS_FOUND",
+          "verifiedMappings": 21,
+          "scopes": [
+            "NATIONAL",
+            "REGIONAL"
+          ]
+        },
+        {
+          "name": "Dadra And Nagar Haveli",
+          "lgdCode": "465",
+          "scanStatus": "NO_NEWS_FOUND",
+          "discoveryOutcome": "NO_NEWS_FOUND",
+          "verifiedMappings": 21,
+          "scopes": [
+            "NATIONAL",
+            "REGIONAL"
+          ]
+        },
+        {
+          "name": "Daman",
+          "lgdCode": "463",
+          "scanStatus": "NO_NEWS_FOUND",
+          "discoveryOutcome": "NO_NEWS_FOUND",
+          "verifiedMappings": 21,
+          "scopes": [
+            "NATIONAL",
+            "REGIONAL"
+          ]
+        }
+      ]
+    }
+  },
+  "worldwide": {
+    "totalCountries": 243,
+    "countriesWithSourcesEnabled": 49,
+    "countriesWithSourcesAll": 49,
+    "sourcesTotal": 66,
+    "sourcesEnabled": 65,
+    "sourceHealth": {
+      "ROBOTS_BLOCKED": 1,
+      "HEALTHY": 58,
+      "INVALID_FEED": 2,
+      "DEGRADED": 5
+    },
+    "countryCoverageStatus": {
+      "NEWS_FOUND": 16,
+      "NO_NEWS_FOUND": 33,
+      "NOT_MAPPED": 194
+    },
+    "countrySourceHealth": {
+      "HEALTHY": 44,
+      "NEVER_TESTED": 194,
+      "DEGRADED": 5
+    },
+    "countryDiscoveryOutcome": {
+      "NOT_SCANNED": 194,
+      "NEWS_FOUND": 16,
+      "NO_NEWS_FOUND": 33
+    },
+    "testedCountriesCount": 49
+  },
+  "articles": {
+    "total": 579,
+    "statuses": {
+      "ARCHIVED": 272,
+      "DRAFT": 233,
+      "PUBLISHED": 74
+    },
+    "byCountry": {
+      "CA": 1,
+      "ZA": 1,
+      "MY": 1,
+      "ES": 1,
+      "PT": 1,
+      "SG": 1,
+      "US": 25,
+      "KE": 1,
+      "FR": 1,
+      "IL": 1,
+      "IT": 1,
+      "GB": 12,
+      "BH": 1,
+      "AU": 1,
+      "NL": 1,
+      "RO": 1,
+      "IN": 527,
+      "GL": 1
+    },
+    "topIndiaStates": {
+      "Delhi": 117,
+      "Uttar Pradesh": 60,
+      "Maharashtra": 57,
+      "Tamil Nadu": 47,
+      "Karnataka": 43,
+      "UNKNOWN": 31,
+      "Haryana": 31,
+      "Telangana": 30,
+      "Gujarat": 25,
+      "Andhra Pradesh": 18,
+      "Kerala": 15,
+      "Jammu and Kashmir": 14,
+      "West Bengal": 12,
+      "Rajasthan": 12,
+      "Assam": 12,
+      "Chandigarh": 10,
+      "Bihar": 10,
+      "Nagaland": 10,
+      "Punjab": 9,
+      "Goa": 8
+    }
+  },
+  "pipeline": {
+    "rawItemsTotal": 1548,
+    "scrapeRunsTotal": 33,
+    "aiAnalysisCostUsd": 0.0,
+    "aiUsageCostUsd": 0.0
+  }
+}

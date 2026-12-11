@@ -52,13 +52,64 @@ async function ensurePostgres() {
   throw new Error('Timed out waiting for PostgreSQL to start on port 5432.');
 }
 
+async function ensurePythonAiEngine() {
+  const aiPort = 8000;
+  if (await isPortOpen(aiPort)) {
+    console.log('[Python AI Engine] ✓ Port 8000 is already active & accepting connections.');
+    return null;
+  }
+
+  const aiDir = path.resolve(__dirname, '../services/ai_engine');
+  const venvPython =
+    process.platform === 'win32'
+      ? path.join(aiDir, '.venv', 'Scripts', 'python.exe')
+      : path.join(aiDir, '.venv', 'bin', 'python');
+
+  if (!fs.existsSync(venvPython)) {
+    console.warn('[Python AI Engine] ⚠ .venv not found at services/ai_engine/.venv — skipping AI engine startup.');
+    return null;
+  }
+
+  console.log('[Python AI Engine] ⚡ Starting FastAPI AI Engine on port 8000...');
+  const pyProc = spawn(
+    venvPython,
+    ['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', String(aiPort)],
+    {
+      cwd: aiDir,
+      stdio: 'pipe',
+      env: process.env,
+    }
+  );
+
+  pyProc.stdout.on('data', (d) => {
+    const msg = d.toString().trim();
+    if (msg) console.log(`[Python AI] ${msg}`);
+  });
+  pyProc.stderr.on('data', (d) => {
+    const msg = d.toString().trim();
+    if (msg && !msg.includes('DependencyWarning')) console.log(`[Python AI] ${msg}`);
+  });
+
+  for (let i = 0; i < 30; i++) {
+    await new Promise((r) => setTimeout(r, 500));
+    if (await isPortOpen(aiPort)) {
+      console.log('[Python AI Engine] ✓ FastAPI AI Engine ready on http://127.0.0.1:8000');
+      return pyProc;
+    }
+  }
+
+  console.warn('[Python AI Engine] ⚠ Timed out waiting for port 8000; Next.js will use DB fallback mode.');
+  return pyProc;
+}
+
 async function main() {
   console.log('\n========================================================================');
   console.log('   NESTURE JOURNAL — FULL-STACK UNIFIED DEVELOPMENT ENVIRONMENT        ');
   console.log('========================================================================');
-  console.log(' [1/3] Database Engine  : PostgreSQL 19 (Port 5432, Local)');
-  console.log(' [2/3] Backend Core     : Next.js Route Handlers & Internal REST APIs');
-  console.log(' [3/3] Frontend Portal  : Next.js App Router (React, Tailwind CSS, Lucide)');
+  console.log(' [1/4] Database Engine  : PostgreSQL 19 (Port 5432, Local)');
+  console.log(' [2/4] Python AI Engine : FastAPI India Real Estate AI (Port 8000)');
+  console.log(' [3/4] Backend Core     : Next.js Route Handlers & Internal REST APIs');
+  console.log(' [4/4] Frontend Portal  : Next.js App Router (React, Tailwind CSS, Lucide)');
   console.log('========================================================================\n');
 
   try {
@@ -68,8 +119,13 @@ async function main() {
     process.exit(1);
   }
 
+  const pyProc = await ensurePythonAiEngine();
+
   console.log('\n[Full-Stack] Launching Next.js Server (Frontend + Backend APIs)...');
-  console.log('[Full-Stack] Local URL -> http://localhost:3000\n');
+  console.log('[Full-Stack] Website  -> http://localhost:3000');
+  console.log('[Full-Stack] Admin    -> http://localhost:3000/admin');
+  console.log('[Full-Stack] AI Desk  -> http://localhost:3000/admin/ai-intelligence');
+  console.log('[Full-Stack] AI API   -> http://127.0.0.1:8000/health\n');
 
   const npxCmd = process.platform === 'win32' ? 'npx.cmd' : 'npx';
   const nextDev = spawn(npxCmd, ['next', 'dev'], {
@@ -80,6 +136,9 @@ async function main() {
   });
 
   const cleanup = () => {
+    if (pyProc && !pyProc.killed) {
+      pyProc.kill('SIGINT');
+    }
     if (nextDev && !nextDev.killed) {
       nextDev.kill('SIGINT');
     }
@@ -90,6 +149,9 @@ async function main() {
   process.on('SIGTERM', cleanup);
 
   nextDev.on('close', (code) => {
+    if (pyProc && !pyProc.killed) {
+      pyProc.kill('SIGINT');
+    }
     process.exit(code || 0);
   });
 }
