@@ -21,8 +21,9 @@ elif db_url.startswith("postgresql://") and "+psycopg" not in db_url:
 engine = create_engine(
     db_url,
     pool_pre_ping=True,
-    pool_size=10,
-    max_overflow=20,
+    pool_size=2,
+    max_overflow=3,
+    pool_recycle=300,
 )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
