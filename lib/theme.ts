@@ -438,7 +438,7 @@ export interface CustomUiBlock {
   yPx?: number;
   widthPx?: number;
   heightPx?: number;
-  type: 'banner' | 'callout' | 'stats' | 'divider' | 'image-card' | 'image-banner' | 'news-feed';
+  type: 'banner' | 'callout' | 'stats' | 'divider' | 'image-card' | 'image-banner' | 'news-feed' | 'ad-slot';
   visible: boolean;
   title: string;
   subtitle?: string;
@@ -446,6 +446,7 @@ export interface CustomUiBlock {
   buttonText?: string;
   buttonHref?: string;
   imageUrl?: string;
+  adMediaType?: 'auto' | 'image' | 'video';
   imagePosition?: 'left' | 'right' | 'top' | 'background';
   imageFit?: 'cover' | 'contain';
   imageHeight?: string;

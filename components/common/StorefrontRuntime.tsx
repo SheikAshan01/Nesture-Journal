@@ -413,6 +413,100 @@ function CustomBlockRenderer({
     );
   }
 
+  if (block.type === 'ad-slot') {
+    const mediaUrl = (block.imageUrl || '').trim();
+    const isVideo =
+      block.adMediaType === 'video' ||
+      /\.(mp4|webm|mov|m4v|ogv|ogg|mkv|avi)(?:\?.*)?$/i.test(mediaUrl);
+    let embedUrl: string | null = null;
+    try {
+      const parsed = new URL(mediaUrl);
+      const host = parsed.hostname.toLowerCase();
+      if (host.includes('youtube.com') && parsed.searchParams.get('v')) {
+        const vid = parsed.searchParams.get('v');
+        embedUrl = `https://www.youtube.com/embed/${vid}?autoplay=1&mute=1&controls=0&loop=1&playlist=${vid}`;
+      } else if (host === 'youtu.be') {
+        const vid = parsed.pathname.replace('/', '').trim();
+        if (vid) embedUrl = `https://www.youtube.com/embed/${vid}?autoplay=1&mute=1&controls=0&loop=1&playlist=${vid}`;
+      } else if (host.includes('vimeo.com')) {
+        const vid = parsed.pathname.split('/').filter(Boolean).pop();
+        if (vid && /^\d+$/.test(vid)) embedUrl = `https://player.vimeo.com/video/${vid}?autoplay=1&muted=1&loop=1`;
+      }
+    } catch {}
+
+    const adH = isFreeMode ? '100%' : minH || block.imageHeight || '220px';
+    const fitCls = block.imageFit === 'contain' ? 'object-contain' : 'object-cover';
+    const adBody = (
+      <div
+        style={{
+          borderRadius: radius,
+          height: adH,
+          ...(maxW && !isFreeMode ? { maxWidth: maxW, marginLeft: 'auto', marginRight: 'auto' } : {}),
+        }}
+        className={`relative w-full overflow-hidden bg-transparent border-0 shadow-none ${previewRing}`}
+      >
+        {(block.badge || isDraftPreview) && (
+          <div className="absolute top-2 left-2 z-20 flex items-center gap-1.5">
+            {previewBadge}
+            {block.badge && (
+              <span className="px-2 py-0.5 rounded-md bg-slate-900/75 text-white text-[10px] font-bold uppercase tracking-wider">
+                {block.badge}
+              </span>
+            )}
+          </div>
+        )}
+        {!mediaUrl ? (
+          <div className="w-full h-full flex flex-col items-center justify-center p-4 border-2 border-dashed border-rose-300 bg-rose-50/40 text-slate-600 text-xs rounded-xl">
+            <span className="font-bold text-slate-800">Ad / Sponsor Block</span>
+            <span className="text-[11px] opacity-80">Upload an image or video in the Blocks panel</span>
+          </div>
+        ) : embedUrl ? (
+          <iframe
+            src={embedUrl}
+            title={block.title || 'Ad Video'}
+            className="w-full h-full border-0"
+            allow="autoplay; encrypted-media; picture-in-picture"
+          />
+        ) : isVideo ? (
+          <video
+            src={mediaUrl}
+            autoPlay
+            muted
+            loop
+            playsInline
+            disablePictureInPicture
+            onLoadedMetadata={(e) => {
+              e.currentTarget.muted = true;
+              e.currentTarget.defaultMuted = true;
+              e.currentTarget.volume = 0;
+            }}
+            onVolumeChange={(e) => {
+              if (!e.currentTarget.muted || e.currentTarget.volume !== 0) {
+                e.currentTarget.muted = true;
+                e.currentTarget.volume = 0;
+              }
+            }}
+            className={`w-full h-full ${fitCls}`}
+          />
+        ) : (
+          <img src={mediaUrl} alt={block.title || 'Sponsored Ad'} className={`w-full h-full ${fitCls}`} />
+        )}
+      </div>
+    );
+
+    return (
+      <section data-nj-rendered-block={block.id} className={wrapCls}>
+        {block.buttonHref && !isDraftPreview && !isVideo && !embedUrl ? (
+          <Link href={safeHref(block.buttonHref)} target="_blank" rel="noopener noreferrer sponsored" className="block h-full">
+            {adBody}
+          </Link>
+        ) : (
+          adBody
+        )}
+      </section>
+    );
+  }
+
   if (block.type === 'news-feed') {
     return (
       <LiveNewsFeedBlock
@@ -1347,36 +1441,135 @@ export default function StorefrontRuntime({
     window.addEventListener('mouseup', onUp);
   };
 
-  const startFreeBlockResize = (e: React.MouseEvent, block: CustomUiBlock, isDraft: boolean) => {
+  const startBlockAxisResize = (
+    e: React.MouseEvent,
+    block: CustomUiBlock,
+    isDraft: boolean,
+    axis: 'width' | 'height' | 'both'
+  ) => {
     if (!isPreview) return;
     e.preventDefault();
     e.stopPropagation();
     const startX = e.clientX;
     const startY = e.clientY;
-    const origW = block.widthPx ?? 360;
-    const origH = block.heightPx ?? 120;
+    const targetEl = (e.currentTarget as HTMLElement).parentElement;
+    const rect = targetEl?.getBoundingClientRect();
+    const origW = block.widthPx ?? (parseInt(block.maxWidth || '', 10) || Math.round(rect?.width || 720));
+    const origH = block.heightPx ?? (parseInt(block.minHeight || '', 10) || Math.round(rect?.height || 180));
     document.body.style.userSelect = 'none';
+    document.body.style.cursor = axis === 'width' ? 'ew-resize' : axis === 'height' ? 'ns-resize' : 'nwse-resize';
 
     const onMove = (mv: MouseEvent) => {
-      const nextW = Math.max(160, Math.min(1400, Math.round(origW + (mv.clientX - startX))));
-      const nextH = Math.max(60, Math.min(900, Math.round(origH + (mv.clientY - startY))));
+      const nextW =
+        axis === 'width' || axis === 'both'
+          ? Math.max(180, Math.min(1440, Math.round(origW + (mv.clientX - startX))))
+          : origW;
+      const nextH =
+        axis === 'height' || axis === 'both'
+          ? Math.max(60, Math.min(900, Math.round(origH + (mv.clientY - startY))))
+          : origH;
       postStudioEvent({
         type: 'STUDIO_RESIZE_BLOCK',
         blockId: block.id,
         isDraft,
-        widthPx: nextW,
-        heightPx: nextH,
+        ...(axis === 'width' || axis === 'both' ? { widthPx: nextW } : {}),
+        ...(axis === 'height' || axis === 'both' ? { heightPx: nextH } : {}),
       });
     };
 
     const onUp = () => {
       document.body.style.userSelect = '';
+      document.body.style.cursor = '';
       window.removeEventListener('mousemove', onMove);
       window.removeEventListener('mouseup', onUp);
     };
 
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
+  };
+
+  const renderInteractiveBlock = (block: CustomUiBlock, isDraft: boolean) => {
+    if (!isPreview) {
+      return (
+        <CustomBlockRenderer
+          key={`${block.id}-${isDraft ? 'draft' : 'saved'}`}
+          block={block}
+          isDraftPreview={isDraft}
+        />
+      );
+    }
+    const isBlockActive = selectedFreeBlockId === block.id || isDraft;
+    const wLabel = block.maxWidth || (block.widthPx ? `${block.widthPx}px` : 'Full');
+    const hLabel = block.minHeight || (block.heightPx ? `${block.heightPx}px` : 'Auto');
+    return (
+      <div
+        key={`${block.id}-${isDraft ? 'draft' : 'saved'}`}
+        data-nj-slot-block={block.id}
+        onClick={(e) => {
+          e.stopPropagation();
+          setSelectedFreeBlockId(block.id);
+        }}
+        className={`relative group cursor-pointer ${
+          isBlockActive ? 'ring-2 ring-emerald-500 rounded-xl' : 'hover:ring-1 hover:ring-emerald-400/60 rounded-xl'
+        }`}
+      >
+        {isBlockActive && (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="absolute top-1.5 right-3 z-30 inline-flex items-center gap-1.5 bg-slate-900/95 text-white text-[10px] font-mono font-bold rounded-lg shadow-lg border border-white/15 px-2 py-1 select-none"
+          >
+            <span className="text-emerald-300">{wLabel} × {hLabel}</span>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                postStudioEvent({ type: 'STUDIO_EDIT_BLOCK', blockId: block.id, isDraft });
+              }}
+              title="Customize this block in dock"
+              className="p-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white"
+            >
+              <Pencil size={10} />
+            </button>
+            <button
+              type="button"
+              data-testid={`slot-block-delete-${block.id}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                setSelectedFreeBlockId(null);
+                postStudioEvent({ type: 'STUDIO_DELETE_BLOCK', blockId: block.id, isDraft });
+              }}
+              title="Delete this block"
+              className="p-1 rounded bg-rose-600 hover:bg-rose-700 text-white"
+            >
+              <Trash2 size={10} />
+            </button>
+          </div>
+        )}
+
+        <CustomBlockRenderer block={block} isDraftPreview={isDraft} />
+
+        {isBlockActive && (
+          <>
+            <div
+              data-testid={`block-drag-width-${block.id}`}
+              onMouseDown={(e) => startBlockAxisResize(e, block, isDraft, 'width')}
+              title="Drag horizontally to resize block width"
+              className="absolute top-4 bottom-4 right-0 w-3 z-30 cursor-ew-resize flex items-center justify-center"
+            >
+              <div className="h-10 w-1.5 rounded-full bg-emerald-500 shadow-sm" />
+            </div>
+            <div
+              data-testid={`block-drag-height-${block.id}`}
+              onMouseDown={(e) => startBlockAxisResize(e, block, isDraft, 'height')}
+              title="Drag vertically to resize block height"
+              className="absolute bottom-0 left-6 right-6 h-3 z-30 cursor-ns-resize flex items-center justify-center"
+            >
+              <div className="w-12 h-1.5 rounded-full bg-emerald-500 shadow-sm" />
+            </div>
+          </>
+        )}
+      </div>
+    );
   };
 
   // Draw-Box handlers: capture EXACT coordinates (xPct, yPx, widthPx, heightPx)
@@ -1435,13 +1628,7 @@ export default function StorefrontRuntime({
         </div>
       )}
 
-      {topBlocks.map(({ block, isDraft }) => (
-        <CustomBlockRenderer
-          key={`${block.id}-${isDraft ? 'draft' : 'saved'}`}
-          block={block}
-          isDraftPreview={isDraft}
-        />
-      ))}
+      {topBlocks.map(({ block, isDraft }) => renderInteractiveBlock(block, isDraft))}
 
       {children}
 
@@ -1450,25 +1637,13 @@ export default function StorefrontRuntime({
         if (!container) return null;
         return createPortal(
           <>
-            {items.map(({ block, isDraft }) => (
-              <CustomBlockRenderer
-                key={`${block.id}-${isDraft ? 'draft' : 'saved'}`}
-                block={block}
-                isDraftPreview={isDraft}
-              />
-            ))}
+            {items.map(({ block, isDraft }) => renderInteractiveBlock(block, isDraft))}
           </>,
           container
         );
       })}
 
-      {bottomBlocks.map(({ block, isDraft }) => (
-        <CustomBlockRenderer
-          key={`${block.id}-${isDraft ? 'draft' : 'saved'}`}
-          block={block}
-          isDraftPreview={isDraft}
-        />
-      ))}
+      {bottomBlocks.map(({ block, isDraft }) => renderInteractiveBlock(block, isDraft))}
 
       {/* Free-Placed Mouse-Drawn Blocks (Exact X/Y Position & Size — controls show on click) */}
       {freeBlocks.map(({ block, isDraft }) => {
@@ -1544,11 +1719,29 @@ export default function StorefrontRuntime({
             <CustomBlockRenderer block={block} isDraftPreview={isDraft} />
 
             {isBlockActive && (
-              <div
-                onMouseDown={(e) => startFreeBlockResize(e, block, isDraft)}
-                title="Drag corner to resize box"
-                className="absolute -bottom-1.5 -right-1.5 w-4 h-4 rounded-full bg-emerald-600 border-2 border-white shadow-md cursor-nwse-resize z-20"
-              />
+              <>
+                <div
+                  data-testid={`block-drag-width-${block.id}`}
+                  onMouseDown={(e) => startBlockAxisResize(e, block, isDraft, 'width')}
+                  title="Drag horizontally to resize block width"
+                  className="absolute top-3 bottom-4 right-0 w-2.5 z-20 cursor-ew-resize flex items-center justify-center"
+                >
+                  <div className="h-8 w-1 rounded-full bg-emerald-500 shadow-xs" />
+                </div>
+                <div
+                  data-testid={`block-drag-height-${block.id}`}
+                  onMouseDown={(e) => startBlockAxisResize(e, block, isDraft, 'height')}
+                  title="Drag vertically to resize block height"
+                  className="absolute bottom-0 left-3 right-5 h-2.5 z-20 cursor-ns-resize flex items-center justify-center"
+                >
+                  <div className="w-8 h-1 rounded-full bg-emerald-500 shadow-xs" />
+                </div>
+                <div
+                  onMouseDown={(e) => startBlockAxisResize(e, block, isDraft, 'both')}
+                  title="Drag corner to resize box"
+                  className="absolute -bottom-1.5 -right-1.5 w-4 h-4 rounded-full bg-emerald-600 border-2 border-white shadow-md cursor-nwse-resize z-20"
+                />
+              </>
             )}
           </div>
         );

@@ -18,8 +18,13 @@ class Settings(BaseSettings):
     use_celery_eager: bool = True  # Set false when Redis/Celery worker is running
 
     # Next.js Integration
-    nextjs_base_url: str = "http://127.0.0.1:3000"
-    cors_origins: List[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
+    nextjs_base_url: str = "https://nesture-journalvercelapp.vercel.app"
+    cors_origins: List[str] = [
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://localhost:3001",
+        "https://nesture-journalvercelapp.vercel.app",
+    ]
     internal_api_secret: str = "nesture-internal-ai-secret-change-in-prod"
     ai_engine_api_key: str = "nesture-ai-engine-key-change-in-prod"
     use_python_ai_engine: bool = True

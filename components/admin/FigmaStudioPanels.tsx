@@ -253,6 +253,7 @@ export function FigmaBlocksBuilderTab({
   const [newFeedSource, setNewFeedSource] = useState('');
   const [newFeedCount, setNewFeedCount] = useState(4);
   const [newFeedColumns, setNewFeedColumns] = useState<'2' | '3' | '4'>('4');
+  const [newAdMediaType, setNewAdMediaType] = useState<'auto' | 'image' | 'video'>('auto');
   const [uploadingImage, setUploadingImage] = useState(false);
   const [sourceSuggestions, setSourceSuggestions] = useState<string[]>([]);
 
@@ -288,10 +289,20 @@ export function FigmaBlocksBuilderTab({
   }, [draftDimensions]);
 
   const applyBlockTemplate = (
-    tplId: 'banner' | 'callout' | 'stats' | 'promo' | 'divider' | 'image-card' | 'image-banner' | 'news-feed'
+    tplId: 'banner' | 'callout' | 'stats' | 'promo' | 'divider' | 'image-card' | 'image-banner' | 'news-feed' | 'ad-slot'
   ) => {
     const hasCustomHeight = Boolean(draftDimensions?.heightPx || newMinHeight.trim());
-    if (tplId === 'image-card') {
+    if (tplId === 'ad-slot') {
+      setNewType('ad-slot');
+      setNewTitle('Sponsored Ad Block');
+      setNewSubtitle('');
+      setNewBadge('');
+      setNewBtnText('');
+      setNewBtnHref('');
+      setNewImageFit('cover');
+      setNewAdMediaType('auto');
+      if (!hasCustomHeight) setNewImageHeight('220px');
+    } else if (tplId === 'image-card') {
       setNewType('image-card');
       setNewTitle('Featured Realty Spotlight');
       setNewSubtitle('Upload your custom visual or promo graphic and pair it with an editorial callout.');
@@ -374,7 +385,7 @@ export function FigmaBlocksBuilderTab({
   // Stream live draft preview block to the mirror iframe on every keystroke/style change
   useEffect(() => {
     if (!onDraftBlockChange) return;
-    if (!newTitle.trim() && !newImageUrl.trim() && newType !== 'divider' && newType !== 'news-feed') {
+    if (!newTitle.trim() && !newImageUrl.trim() && newType !== 'divider' && newType !== 'news-feed' && newType !== 'ad-slot') {
       onDraftBlockChange(null);
       return;
     }
@@ -416,6 +427,7 @@ export function FigmaBlocksBuilderTab({
       feedSource: newFeedSource.trim() || undefined,
       feedCount: newFeedCount,
       feedColumns: newFeedColumns,
+      adMediaType: newAdMediaType,
     });
   }, [
     newTitle,
@@ -442,6 +454,7 @@ export function FigmaBlocksBuilderTab({
     newFeedSource,
     newFeedCount,
     newFeedColumns,
+    newAdMediaType,
     draftDimensions,
     onDraftBlockChange,
   ]);
@@ -494,6 +507,7 @@ export function FigmaBlocksBuilderTab({
       feedSource: newFeedSource.trim() || undefined,
       feedCount: newFeedCount,
       feedColumns: newFeedColumns,
+      adMediaType: newAdMediaType,
     };
     onUpdateBlocks([...blocks, item] as CustomUiBlock[]);
     setNewTitle('');
@@ -585,6 +599,7 @@ export function FigmaBlocksBuilderTab({
           </span>
           <div className="flex flex-wrap gap-1">
             {[
+              { id: 'ad-slot' as const, label: 'Ad / Sponsor Block' },
               { id: 'news-feed' as const, label: 'Live Source News' },
               { id: 'image-card' as const, label: 'Image + Text Card' },
               { id: 'image-banner' as const, label: 'Full Image Banner' },
@@ -615,6 +630,7 @@ export function FigmaBlocksBuilderTab({
               onChange={(e) => setNewType(e.target.value as CustomUiBlock['type'])}
               className="w-full px-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg font-medium"
             >
+              <option value="ad-slot">Ad / Sponsor Block (Image &amp; Video)</option>
               <option value="news-feed">Live News Feed (Auto Images)</option>
               <option value="image-card">Image + Text Showcase</option>
               <option value="image-banner">Full Image Banner</option>
@@ -666,7 +682,7 @@ export function FigmaBlocksBuilderTab({
           </label>
           <input
             type="text"
-            required={newType !== 'divider'}
+            required={newType !== 'divider' && newType !== 'ad-slot'}
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
             data-testid="block-title-input"
@@ -677,18 +693,18 @@ export function FigmaBlocksBuilderTab({
 
         {newType !== 'divider' && (
           <>
-            {(newType === 'image-card' || newType === 'image-banner') && (
-              <div className="p-2.5 rounded-lg bg-white border border-emerald-200 space-y-2">
+            {(newType === 'image-card' || newType === 'image-banner' || newType === 'ad-slot') && (
+              <div className={`p-2.5 rounded-lg bg-white border ${newType === 'ad-slot' ? 'border-rose-200' : 'border-emerald-200'} space-y-2`}>
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider">
-                    Custom Block Image
+                  <span className={`text-[10px] font-bold uppercase tracking-wider ${newType === 'ad-slot' ? 'text-rose-800' : 'text-emerald-800'}`}>
+                    {newType === 'ad-slot' ? 'Ad Media (Image / Video)' : 'Custom Block Image'}
                   </span>
                   <label className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold cursor-pointer transition">
                     <Upload size={10} />
-                    <span>{uploadingImage ? 'Uploading...' : 'Upload Image'}</span>
+                    <span>{uploadingImage ? 'Uploading...' : newType === 'ad-slot' ? 'Upload Image/Video' : 'Upload Image'}</span>
                     <input
                       type="file"
-                      accept="image/*"
+                      accept={newType === 'ad-slot' ? 'image/*,video/*,.mp4,.webm,.mov' : 'image/*'}
                       className="hidden"
                       onChange={(e) => {
                         const f = e.target.files?.[0];
@@ -701,10 +717,24 @@ export function FigmaBlocksBuilderTab({
                   type="text"
                   value={newImageUrl}
                   onChange={(e) => setNewImageUrl(e.target.value)}
-                  placeholder="Or paste image URL (/uploads/... or https://...)"
+                  placeholder={newType === 'ad-slot' ? 'Image/Video URL, or YouTube/Vimeo link' : 'Or paste image URL (/uploads/... or https://...)'}
                   className="w-full px-2 py-1.5 text-[11px] font-mono bg-slate-50 border border-slate-200 rounded-lg"
                 />
                 <div className="grid grid-cols-3 gap-1.5">
+                  {newType === 'ad-slot' && (
+                    <div>
+                      <label className="text-[9px] font-bold text-slate-500 block mb-0.5">Media Type</label>
+                      <select
+                        value={newAdMediaType}
+                        onChange={(e) => setNewAdMediaType(e.target.value as any)}
+                        className="w-full px-1.5 py-1 text-[11px] bg-white border border-slate-200 rounded"
+                      >
+                        <option value="auto">Auto</option>
+                        <option value="image">Image</option>
+                        <option value="video">Video</option>
+                      </select>
+                    </div>
+                  )}
                   {newType === 'image-card' && (
                     <div>
                       <label className="text-[9px] font-bold text-slate-500 block mb-0.5">Position</label>
@@ -1100,6 +1130,48 @@ export function FigmaBlocksBuilderTab({
                     <Trash2 size={11} />
                   </button>
                 </div>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-slate-100">
+                <label className="flex items-center gap-1 text-[10px] font-mono text-slate-500">
+                  <span className="font-bold text-slate-600">W:</span>
+                  <input
+                    type="text"
+                    value={b.maxWidth || (b.widthPx ? `${b.widthPx}px` : '')}
+                    placeholder="Auto"
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const num = parseInt(val, 10);
+                      onUpdateBlocks(
+                        blocks.map((item) =>
+                          item.id === b.id
+                            ? { ...item, maxWidth: val || undefined, ...(num > 0 ? { widthPx: num } : {}) }
+                            : item
+                        ) as CustomUiBlock[]
+                      );
+                    }}
+                    className="w-full px-1.5 py-0.5 text-[10px] bg-slate-50 border border-slate-200 rounded"
+                  />
+                </label>
+                <label className="flex items-center gap-1 text-[10px] font-mono text-slate-500">
+                  <span className="font-bold text-slate-600">H:</span>
+                  <input
+                    type="text"
+                    value={b.minHeight || (b.heightPx ? `${b.heightPx}px` : '')}
+                    placeholder="Auto"
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const num = parseInt(val, 10);
+                      onUpdateBlocks(
+                        blocks.map((item) =>
+                          item.id === b.id
+                            ? { ...item, minHeight: val || undefined, ...(num > 0 ? { heightPx: num } : {}) }
+                            : item
+                        ) as CustomUiBlock[]
+                      );
+                    }}
+                    className="w-full px-1.5 py-0.5 text-[10px] bg-slate-50 border border-slate-200 rounded"
+                  />
+                </label>
               </div>
             </div>
           ))

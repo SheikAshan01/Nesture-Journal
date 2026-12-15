@@ -826,7 +826,7 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
         })()}
 
         {/* STEP 4: COVER IMAGE, SEO & PUBLISH */}
-        <div className="pt-2 pb-2 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+        <div id="cover-image-section" className="scroll-mt-24 pt-2 pb-2 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-bold text-[#1C1E21]">4. Cover Image, SEO &amp; Publish</h2>
             <p className="text-xs text-slate-500">
@@ -951,7 +951,7 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
         {/* =========================================================================
            STEP 2: STORY CONTENT & IMAGES
            ========================================================================= */}
-        <div className="space-y-3 pt-2">
+        <div id="story-content-section" className="scroll-mt-24 space-y-3 pt-2">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
             <div>
               <h2 className="text-base font-bold text-[#1C1E21]">2. Story Content &amp; Images</h2>
@@ -1524,7 +1524,7 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
         )}
 
         {/* SEO & Social Optimization Header + Auto-Generate Button */}
-        <div className="pt-2 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+        <div id="seo-section" className="scroll-mt-24 pt-2 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-bold text-[#1C1E21] flex items-center gap-1.5">
               <Search size={14} className="text-[#1877F2]" />
