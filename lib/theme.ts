@@ -399,6 +399,124 @@ export const GOOGLE_FONTS_STYLESHEET_URL =
 
 export type StudioBackdropId = 'slate-dusk' | 'daylight-ivory' | 'ocean-slate' | 'graphite-pro';
 
+export interface WebsitePageEntry {
+  path: string;
+  label: string;
+  group: 'Core' | 'Markets' | 'Editorial' | 'Company';
+  description: string;
+  canHide: boolean;
+}
+
+export const WEBSITE_PAGES_CATALOG: WebsitePageEntry[] = [
+  { path: '/', label: 'Homepage', group: 'Core', description: 'Main newsroom landing page', canHide: false },
+  { path: '/articles', label: 'Locations & News Directory', group: 'Core', description: 'Hides the "Locations" button & /articles directory', canHide: true },
+  { path: '/search', label: 'Search News', group: 'Core', description: 'Hides the Header search icon & /search page', canHide: true },
+  { path: '/trending', label: 'Trending Stories', group: 'Editorial', description: 'Hides "Trending" link & /trending page', canHide: true },
+  { path: '/market-intelligence', label: 'Market Intelligence & Charts', group: 'Markets', description: 'Hides "Market Intelligence" buttons & page', canHide: true },
+  { path: '/realty-stocks', label: 'Realty Stocks & Ticker', group: 'Markets', description: 'Hides "Realty Stocks" buttons & ticker link', canHide: true },
+  { path: '/category/residential', label: 'Residential Real Estate', group: 'Editorial', description: 'Hides Residential category feed & links', canHide: true },
+  { path: '/category/commercial', label: 'Commercial Real Estate', group: 'Editorial', description: 'Hides Commercial category feed & links', canHide: true },
+  { path: '/category/finance', label: 'Real Estate Finance', group: 'Markets', description: 'Hides Finance category feed & links', canHide: true },
+  { path: '/category/legal', label: 'Legal & RERA Updates', group: 'Editorial', description: 'Hides Legal & RERA category feed & links', canHide: true },
+  { path: '/category/realty-tech', label: 'Realty Tech & PropTech', group: 'Editorial', description: 'Hides Realty Tech category feed & links', canHide: true },
+  { path: '/category/development', label: 'Urban Development & Infra', group: 'Editorial', description: 'Hides Development category feed & links', canHide: true },
+  { path: '/category/international', label: 'Global & Overseas Markets', group: 'Markets', description: 'Hides International category feed & links', canHide: true },
+  { path: '/about', label: 'About Us', group: 'Company', description: 'Hides "About Us" footer link & page', canHide: true },
+  { path: '/contact', label: 'Contact Us', group: 'Company', description: 'Hides "Contact Us" footer link & page', canHide: true },
+  { path: '/editorial-policy', label: 'Editorial Policy', group: 'Company', description: 'Hides "Editorial Policy" footer link & page', canHide: true },
+  { path: '/privacy-policy', label: 'Privacy Policy', group: 'Company', description: 'Hides "Privacy Policy" footer link & page', canHide: true },
+  { path: '/terms', label: 'Terms of Use', group: 'Company', description: 'Hides "Terms of Use" footer link & page', canHide: true },
+];
+
+export interface CustomUiBlock {
+  id: string;
+  pagePath: string; // e.g. '/', '/about', or '*' for all pages
+  position: 'top' | 'bottom';
+  placementTarget?: string; // e.g. 'top' | 'bottom' | 'before:<sectionKey>' | 'after:<sectionKey>'
+  placementMode?: 'slot' | 'free';
+  xPct?: number;
+  yPx?: number;
+  widthPx?: number;
+  heightPx?: number;
+  type: 'banner' | 'callout' | 'stats' | 'divider' | 'image-card' | 'image-banner' | 'news-feed';
+  visible: boolean;
+  title: string;
+  subtitle?: string;
+  badge?: string;
+  buttonText?: string;
+  buttonHref?: string;
+  imageUrl?: string;
+  imagePosition?: 'left' | 'right' | 'top' | 'background';
+  imageFit?: 'cover' | 'contain';
+  imageHeight?: string;
+  feedCategory?: string;
+  feedSource?: string;
+  feedCount?: number;
+  feedColumns?: '2' | '3' | '4';
+  bgColor?: string;
+  textColor?: string;
+  borderRadius?: string;
+  paddingY?: string;
+  minHeight?: string;
+  maxWidth?: string;
+  align?: 'left' | 'center';
+  stats?: Array<{ label: string; value: string }>;
+}
+
+export interface ElementCustomization {
+  text?: string;
+  color?: string;
+  backgroundColor?: string;
+  fontSize?: string;
+  fontWeight?: string;
+  padding?: string;
+  borderRadius?: string;
+  hidden?: boolean;
+}
+
+export interface AdSlotConfig {
+  enabled: boolean;
+  mediaType: 'auto' | 'image' | 'video';
+  mediaUrl: string;
+  clickUrl: string;
+  title: string;
+  sponsorLabel: string;
+  heightPx: number;
+  widthPx: number;
+  objectFit: 'cover' | 'contain';
+  bgColor: string;
+  placementMode?: 'slot' | 'free';
+  xPct?: number;
+  yPx?: number;
+}
+
+export interface ArticleAdsConfig {
+  top: AdSlotConfig;
+  left: AdSlotConfig;
+  right: AdSlotConfig;
+}
+
+export interface PageCustomization {
+  backgroundColor?: string;
+  surfaceColor?: string;
+  softBgColor?: string;
+  navyColor?: string;
+  accentColor?: string;
+  secondaryColor?: string;
+}
+
+export interface SectionCustomization {
+  hidden?: boolean;
+  order?: number;
+  backgroundColor?: string;
+  textColor?: string;
+  accentColor?: string;
+  paddingY?: string;
+  minHeight?: string;
+  maxWidth?: string;
+  borderRadius?: string;
+}
+
 export const STUDIO_BACKDROP_IDS: StudioBackdropId[] = [
   'slate-dusk',
   'daylight-ivory',
@@ -415,7 +533,7 @@ export const DEFAULT_THEME = {
   backgroundColor: '#FFFFFF',
   surfaceColor: '#FFFFFF',
   softBgColor: '#F5F7F6',
-  studioBackdrop: 'slate-dusk' as StudioBackdropId,
+  studioBackdrop: 'daylight-ivory' as StudioBackdropId,
   textColor: '#14202A',
   borderRadius: '14px',
   // Typography & Font Studio Controls
@@ -435,6 +553,9 @@ export const DEFAULT_THEME = {
   sideCardHeight: '85px', // 60px to 120px
   sideCardThumbnailWidth: '96px', // 60px to 140px
   insightsCardColumns: '2', // 1, 2, or 3
+  insightsWidthPct: 58, // 35 to 100 (% width on desktop)
+  categoryWidthPct: 100, // 45 to 100 (% width)
+  sectorWidthPct: 100, // 45 to 100 (% width)
   insightsCardImageHeight: '180px', // 120px to 260px
   insightsCardPadding: '16px', // 10px to 24px
   marketWidgetHeight: '404px', // 320px to 500px
@@ -465,6 +586,56 @@ export const DEFAULT_THEME = {
     marketIntelligence: true,
     sectorSpotlight: true,
   },
+  // Advanced Figma-style design tokens, page visibility, per-page overrides & no-code UI blocks
+  cardShadow: 'soft' as 'none' | 'soft' | 'medium' | 'elevated',
+  sectionSpacing: 'balanced' as 'compact' | 'balanced' | 'airy',
+  containerMaxWidth: '1440px' as '1280px' | '1440px' | '1600px',
+  hiddenPages: [] as string[],
+  pageOverrides: {} as Record<string, PageCustomization>,
+  sectionOverrides: {} as Record<string, SectionCustomization>,
+  elementOverrides: {} as Record<string, ElementCustomization>,
+  customBlocks: [] as CustomUiBlock[],
+  articleAds: {
+    top: {
+      enabled: false,
+      mediaType: 'auto' as 'auto' | 'image' | 'video',
+      mediaUrl: '',
+      clickUrl: '',
+      title: 'Top Leaderboard Ad',
+      sponsorLabel: '',
+      heightPx: 140,
+      widthPx: 0,
+      objectFit: 'cover' as 'cover' | 'contain',
+      bgColor: '#F8FAFC',
+      placementMode: 'slot' as 'slot' | 'free',
+    },
+    left: {
+      enabled: false,
+      mediaType: 'auto' as 'auto' | 'image' | 'video',
+      mediaUrl: '',
+      clickUrl: '',
+      title: 'Left Sidebar Ad',
+      sponsorLabel: '',
+      heightPx: 460,
+      widthPx: 240,
+      objectFit: 'contain' as 'cover' | 'contain',
+      bgColor: '#F8FAFC',
+      placementMode: 'slot' as 'slot' | 'free',
+    },
+    right: {
+      enabled: false,
+      mediaType: 'auto' as 'auto' | 'image' | 'video',
+      mediaUrl: '',
+      clickUrl: '',
+      title: 'Right Sidebar Ad',
+      sponsorLabel: '',
+      heightPx: 460,
+      widthPx: 240,
+      objectFit: 'contain' as 'cover' | 'contain',
+      bgColor: '#F8FAFC',
+      placementMode: 'slot' as 'slot' | 'free',
+    },
+  } as ArticleAdsConfig,
 };
 
 export type ThemeConfig = typeof DEFAULT_THEME;
@@ -624,6 +795,81 @@ export function normalizeTheme(raw?: Partial<ThemeConfig> | null): ThemeConfig {
   )
     ? (input.studioBackdrop as StudioBackdropId)
     : DEFAULT_THEME.studioBackdrop;
+  const validShadow = (['none', 'soft', 'medium', 'elevated'] as const).includes(
+    input.cardShadow as any
+  )
+    ? (input.cardShadow as ThemeConfig['cardShadow'])
+    : DEFAULT_THEME.cardShadow;
+  const validSpacing = (['compact', 'balanced', 'airy'] as const).includes(
+    input.sectionSpacing as any
+  )
+    ? (input.sectionSpacing as ThemeConfig['sectionSpacing'])
+    : DEFAULT_THEME.sectionSpacing;
+  const validMaxWidth = (['1280px', '1440px', '1600px'] as const).includes(
+    input.containerMaxWidth as any
+  )
+    ? (input.containerMaxWidth as ThemeConfig['containerMaxWidth'])
+    : DEFAULT_THEME.containerMaxWidth;
+  const safeHiddenPages = Array.isArray(input.hiddenPages)
+    ? Array.from(
+        new Set(
+          input.hiddenPages.filter(
+            (p): p is string => typeof p === 'string' && p.startsWith('/') && p !== '/'
+          )
+        )
+      )
+    : [];
+  const safeCustomBlocks: CustomUiBlock[] = Array.isArray(input.customBlocks)
+    ? input.customBlocks.filter((b): b is CustomUiBlock => Boolean(b && typeof b.id === 'string' && typeof b.title === 'string'))
+    : [];
+  const safePageOverrides: Record<string, PageCustomization> =
+    input.pageOverrides && typeof input.pageOverrides === 'object' ? input.pageOverrides : {};
+  const safeSectionOverrides: Record<string, SectionCustomization> =
+    input.sectionOverrides && typeof input.sectionOverrides === 'object' ? input.sectionOverrides : {};
+  const safeElementOverrides: Record<string, ElementCustomization> =
+    input.elementOverrides && typeof input.elementOverrides === 'object' ? input.elementOverrides : {};
+
+  const normalizeAdSlot = (rawSlot: any, fallback: AdSlotConfig): AdSlotConfig => {
+    const s = rawSlot && typeof rawSlot === 'object' ? rawSlot : {};
+    const validType = (['auto', 'image', 'video'] as const).includes(s.mediaType)
+      ? (s.mediaType as 'auto' | 'image' | 'video')
+      : fallback.mediaType;
+    const rawH = Number(s.heightPx);
+    const heightPx = Number.isFinite(rawH) ? Math.min(800, Math.max(60, Math.round(rawH))) : fallback.heightPx;
+    const rawW = Number(s.widthPx);
+    const widthPx =
+      Number.isFinite(rawW) && rawW > 0
+        ? Math.min(1400, Math.max(120, Math.round(rawW)))
+        : rawW === 0
+        ? 0
+        : fallback.widthPx;
+    const objectFit: 'cover' | 'contain' = s.objectFit === 'cover' ? 'cover' : 'contain';
+    const placementMode: 'slot' | 'free' = s.placementMode === 'free' ? 'free' : 'slot';
+    const xPct = typeof s.xPct === 'number' && Number.isFinite(s.xPct) ? Math.max(0, Math.min(92, s.xPct)) : undefined;
+    const yPx = typeof s.yPx === 'number' && Number.isFinite(s.yPx) ? Math.max(0, Math.round(s.yPx)) : undefined;
+    return {
+      enabled: typeof s.enabled === 'boolean' ? s.enabled : fallback.enabled,
+      mediaType: validType,
+      mediaUrl: typeof s.mediaUrl === 'string' ? s.mediaUrl.trim().slice(0, 2048) : fallback.mediaUrl,
+      clickUrl: typeof s.clickUrl === 'string' ? s.clickUrl.trim().slice(0, 2048) : fallback.clickUrl,
+      title: typeof s.title === 'string' && s.title.trim() ? s.title.trim().slice(0, 120) : fallback.title,
+      sponsorLabel:
+        typeof s.sponsorLabel === 'string' ? s.sponsorLabel.trim().slice(0, 40) : fallback.sponsorLabel,
+      heightPx,
+      widthPx,
+      objectFit,
+      bgColor: sanitizeHex(s.bgColor, fallback.bgColor),
+      placementMode,
+      ...(xPct !== undefined ? { xPct } : {}),
+      ...(yPx !== undefined ? { yPx } : {}),
+    };
+  };
+
+  const safeArticleAds: ArticleAdsConfig = {
+    top: normalizeAdSlot(input.articleAds?.top, DEFAULT_THEME.articleAds.top),
+    left: normalizeAdSlot(input.articleAds?.left, DEFAULT_THEME.articleAds.left),
+    right: normalizeAdSlot(input.articleAds?.right, DEFAULT_THEME.articleAds.right),
+  };
 
   return {
     ...DEFAULT_THEME,
@@ -636,6 +882,15 @@ export function normalizeTheme(raw?: Partial<ThemeConfig> | null): ThemeConfig {
     surfaceColor: sanitizeHex(input.surfaceColor, DEFAULT_THEME.surfaceColor),
     softBgColor: sanitizeHex(input.softBgColor, DEFAULT_THEME.softBgColor),
     studioBackdrop: validBackdrop,
+    cardShadow: validShadow,
+    sectionSpacing: validSpacing,
+    containerMaxWidth: validMaxWidth,
+    hiddenPages: safeHiddenPages,
+    customBlocks: safeCustomBlocks,
+    pageOverrides: safePageOverrides,
+    sectionOverrides: safeSectionOverrides,
+    elementOverrides: safeElementOverrides,
+    articleAds: safeArticleAds,
     headingFont: validHeading,
     bodyFont: validBody,
     monoFont: validMono,
@@ -661,6 +916,17 @@ export function resolveSurfaceThemeVars(raw?: Partial<ThemeConfig> | null): Reco
   const secondaryNavy = mixHex(t.navyColor, '#FFFFFF', 0.1);
   const navyBorder = mixHex(t.navyColor, '#FFFFFF', 0.16);
   const surfaceTint = mixHex(t.surfaceColor, t.backgroundColor, 0.25);
+  const shadowMap: Record<ThemeConfig['cardShadow'], string> = {
+    none: 'none',
+    soft: '0 1px 3px rgba(15, 23, 42, 0.06)',
+    medium: '0 8px 24px -4px rgba(15, 23, 42, 0.1)',
+    elevated: '0 18px 38px -8px rgba(15, 23, 42, 0.16)',
+  };
+  const spacingMap: Record<ThemeConfig['sectionSpacing'], string> = {
+    compact: '1.5rem',
+    balanced: '2.5rem',
+    airy: '3.75rem',
+  };
 
   return {
     '--emerald-brand': t.primaryColor,
@@ -679,6 +945,9 @@ export function resolveSurfaceThemeVars(raw?: Partial<ThemeConfig> | null): Reco
     '--surface-color': t.surfaceColor,
     '--soft-background': t.softBgColor,
     '--surface-tint': surfaceTint,
+    '--nj-card-shadow': shadowMap[t.cardShadow] || shadowMap.soft,
+    '--nj-section-gap': spacingMap[t.sectionSpacing] || spacingMap.balanced,
+    '--nj-container-max-width': t.containerMaxWidth || '1440px',
   };
 }
 

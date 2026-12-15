@@ -1,10 +1,10 @@
 'use client';
 
 import React, { useState, useEffect, Suspense } from 'react';
-import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import AdminLayout from '@/components/admin/AdminLayout';
+import AdminModal from '@/components/admin/AdminModal';
 import {
   Plus,
   Search,
@@ -1304,17 +1304,13 @@ function ArticlesDeskContent() {
       {/* =========================================================================
          IN-PAGE QUICK READER PREVIEW MODAL (PORTAL CENTERED AT ACTIVE VIEWPORT)
          ========================================================================= */}
-      {previewArticle &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[9998] bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 animate-fade-in"
-            onClick={() => setPreviewArticle(null)}
-          >
-            <div
-              className="bg-white rounded-2xl max-w-5xl w-full max-h-[86vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200 animate-fade-in-up"
-              onClick={(e) => e.stopPropagation()}
-            >
+      <AdminModal
+        open={!!previewArticle}
+        onClose={() => setPreviewArticle(null)}
+        maxWidthClass="max-w-5xl"
+      >
+        {previewArticle && (
+          <div className="bg-white rounded-2xl w-full max-h-[86vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200 animate-fade-in-up">
               {/* Modal Top Bar */}
               <div className="bg-white border-b border-slate-200 px-5 py-3.5 flex items-center justify-between gap-3 flex-shrink-0">
                 <div className="flex items-center space-x-2 flex-wrap gap-y-1">
@@ -1518,24 +1514,20 @@ function ArticlesDeskContent() {
                 </div>
               </div>
             </div>
-          </div>,
-          document.body
         )}
+      </AdminModal>
 
       {/* =========================================================================
           PUBLISH / PUBLISH ALL CONFIRMATION MODAL (PORTAL CENTERED IN VIEWPORT)
          ========================================================================= */}
-      {publishConfirm &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div
-            className="fixed inset-0 bg-slate-900/55 backdrop-blur-xs z-[9999] flex items-center justify-center p-4 animate-fade-in"
-            onClick={() => !isPublishing && setPublishConfirm(null)}
-          >
-            <div
-              className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4"
-              onClick={(e) => e.stopPropagation()}
-            >
+      <AdminModal
+        open={!!publishConfirm}
+        onClose={() => !isPublishing && setPublishConfirm(null)}
+        closeDisabled={isPublishing}
+        maxWidthClass="max-w-md"
+      >
+        {publishConfirm && (
+          <div className="bg-white rounded-2xl w-full p-6 shadow-2xl border border-slate-200 space-y-4">
               <div className="flex items-center space-x-3">
                 <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-[#008F5A] flex-shrink-0">
                   <Check size={20} />
@@ -1678,9 +1670,8 @@ function ArticlesDeskContent() {
                 </button>
               </div>
             </div>
-          </div>,
-          document.body
         )}
+      </AdminModal>
     </div>
   );
 }

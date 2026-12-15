@@ -4,9 +4,11 @@ District Coverage Tracking, Exponential Backoff Retries, and Next.js Draft Integ
 
 import asyncio
 import json
+import re
 import threading
 from datetime import datetime, timedelta, timezone
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
+from urllib.parse import urlparse
 import httpx
 from sqlalchemy.orm import Session
 
@@ -41,12 +43,121 @@ from app.editorial.generator import generate_editorial_draft
 from app.geography.india_lgd import seed_india_geography
 from app.geography.query_builder import build_district_queries
 from app.images.extractor import extract_and_validate_image
-from app.intelligence.pipeline import analyze_news_item, compute_content_hash
+from app.intelligence.pipeline import analyze_news_item, classify_real_estate, compute_content_hash
 from app.translation.translator import detect_language, translate_to_english
 
 _IN_PROCESS_LOCK = threading.Lock()
 _FEED_HTTP_CACHE: Dict[str, tuple[Optional[str], Optional[str]]] = {}
 CIRCUIT_BREAKER_THRESHOLD = 5
+
+_STRICT_OFFTOPIC_RE = re.compile(
+    r"\b(?:"
+    r"cricket|ipl|bcci|t20|odi|test match|fifa|world cup|premier league|champions league|"
+    r"wimbledon|badminton|tennis|hockey|olympics|medal tally|coach|wicket|century|hat-trick|"
+    r"bollywood|tollywood|kollywood|box office|web series|ott release|trailer|music video|"
+    r"actress|actor|celebrity|film festival|oscars|grammy|"
+    r"murder|homicide|robbery|theft|rape|assault|kidnap|suicide|drug bust|smuggling|cyber fraud|"
+    r"horoscope|zodiac|astrology|neet|jee|board exam|exam result|admit card|"
+    r"ipl auction|match highlights|scorecard"
+    r")\b",
+    re.IGNORECASE,
+)
+
+_STRICT_REALTY_TITLE_RE = re.compile(
+    r"\b(?:"
+    r"real estate|realty|property|housing|apartment|flat|flats|villa|condo|residential|"
+    r"commercial|office space|coworking|retail|mall|warehousing|logistics park|industrial park|"
+    r"reit|rera|maharera|tnrera|krera|hrera|up-rera|gujrera|tgrera|stamp duty|circle rate|"
+    r"fsi|far|zoning|land acquisition|township|builder|developer|homebuyer|mortgage|home loan|"
+    r"affordable housing|pmay|smart city|metro rail|expressway|airport corridor|highway|flyover|"
+    r"civic infrastructure|urban development|data center|data centre|construction|slum redevelopment|"
+    r"lease|leasing|rental|tenant|occupancy|carpet area|built-up"
+    r")\b",
+    re.IGNORECASE,
+)
+
+
+def is_strict_real_estate_relevant(title: str, content: str = "") -> Tuple[bool, str]:
+    """Strict Stage-0/Stage-A gate ensuring zero off-topic noise enters DRAFT."""
+    t_clean = (title or "").strip()
+    c_clean = (content or "").strip()
+    if not t_clean:
+        return False, "IRRELEVANT: Empty title"
+
+    is_re, _cat, score, reason = classify_real_estate(t_clean, c_clean)
+    if not is_re or score < 0.56:
+        return False, reason
+
+    # If the headline carries clear off-topic noise without an explicit real-estate/infra term in title, reject
+    if _STRICT_OFFTOPIC_RE.search(t_clean) and not _STRICT_REALTY_TITLE_RE.search(t_clean):
+        return False, "IRRELEVANT: Off-topic headline noise rejected by strict real-estate gate"
+
+    # Also require either a real-estate/infra term in the title OR strong multi-signal score >= 0.68
+    if not _STRICT_REALTY_TITLE_RE.search(t_clean) and score < 0.68:
+        return False, "IRRELEVANT: Weak non-real-estate headline signal"
+
+    return True, reason
+
+
+_SPAM_PRESS_DOMAINS = {
+    "einpresswire.com", "prnewswire.com", "globenewswire.com", "businesswire.com",
+    "openpr.com", "issuewire.com", "abnewswire.com", "newswire.com", "24-7pressrelease.com",
+    "theonion.com", "fakingnews.com", "babylonbee.com", "clickhole.com",
+    "worldnewsdailyreport.com", "empirenews.net", "beforeitsnews.com",
+    "naturalnews.com", "infowars.com",
+}
+
+_FAKE_CLICKBAIT_RE = re.compile(
+    r"(?:"
+    r"you won't believe|100%\s*guaranteed return|guaranteed returns?|miracle|get rich quick|"
+    r"unconfirmed rumor|unconfirmed rumour|shocking viral|sponsored post|paid promotion|"
+    r"crypto giveaway|double your money|secret loophole|one weird trick|instant millionaire|"
+    r"click here to claim|whatsapp forward|fake news alert"
+    r")",
+    re.IGNORECASE,
+)
+
+
+def is_verified_real_news_item(
+    title: str,
+    content: str = "",
+    source_url: str = "",
+    source_name: str = "",
+) -> Tuple[bool, str]:
+    """Anti-Fake-News & Verified-Source Gate: reject unverified URLs, spam/satire/PR-mill domains, and clickbait/scam/rumor patterns."""
+    sname = (source_name or "").strip()
+    if not sname or len(sname) < 2:
+        return False, "UNVERIFIED: Missing sourceName"
+
+    surl = (source_url or "").strip()
+    if not surl or not (surl.startswith("http://") or surl.startswith("https://")):
+        return False, "UNVERIFIED: Missing or non-HTTP(S) external sourceUrl"
+
+    try:
+        parsed = urlparse(surl)
+        host = (parsed.hostname or "").lower()
+    except Exception:
+        return False, "UNVERIFIED: Malformed sourceUrl"
+
+    if (
+        not host
+        or host in ("localhost", "127.0.0.1", "0.0.0.0", "::1")
+        or host.startswith("192.168.")
+        or host.startswith("10.")
+        or host.endswith(".local")
+        or "." not in host
+    ):
+        return False, f"UNVERIFIED: Non-public or local host ({host or 'empty'})"
+
+    if any(host == d or host.endswith(f".{d}") for d in _SPAM_PRESS_DOMAINS):
+        return False, f"UNVERIFIED: Blocked spam/satire/PR-mill domain ({host})"
+
+    combined = f"{title or ''} {content or ''}"
+    m_fake = _FAKE_CLICKBAIT_RE.search(combined)
+    if m_fake:
+        return False, f"UNVERIFIED: Clickbait/scam/rumor pattern detected ({m_fake.group(0)})"
+
+    return True, "VERIFIED"
 
 
 class DistributedRunLock:
@@ -248,7 +359,29 @@ async def process_discovered_item(
         if img_res.rights_status == "RIGHTS_REVIEW_REQUIRED":
             run.imagesRightsReview += 1
 
-    # 3. AI Intelligence Pipeline (Stages A-E)
+    # 3. Anti-Fake-News & Strict Real-Estate Relevance Gate + AI Intelligence Pipeline (Stages A-E)
+    ver_ok, ver_reason = is_verified_real_news_item(
+        translation.translated_title,
+        translation.translated_content,
+        enriched.source_url,
+        enriched.source_name,
+    )
+    if not ver_ok:
+        raw_row.isRelevant = False
+        raw_row.relevanceReason = ver_reason
+        raw_row.status = "EXCLUDED"
+        return "EXCLUDED"
+
+    strict_ok, strict_reason = is_strict_real_estate_relevant(
+        translation.translated_title,
+        translation.translated_content,
+    )
+    if not strict_ok:
+        raw_row.isRelevant = False
+        raw_row.relevanceReason = strict_reason
+        raw_row.status = "EXCLUDED"
+        return "EXCLUDED"
+
     credibility = source_obj.credibilityScore if source_obj else 0.75
     intel = await analyze_news_item(
         db=db,
@@ -571,13 +704,18 @@ async def run_discovery_cycle(
                                 src.health.consecutiveFailures += 1
                                 src.health.lastErrorMessage = f"HTTP {status_code} returned 0 parseable RSS/Atom entries"
                         else:
-                            rel_cnt = sum(1 for it in items if classify_real_estate(it.title, it.raw_content)[0])
+                            rel_items = [
+                                it for it in items
+                                if is_verified_real_news_item(it.title, it.raw_content, it.source_url, it.source_name)[0]
+                                and is_strict_real_estate_relevant(it.title, it.raw_content)[0]
+                            ]
+                            rel_cnt = len(rel_items)
                             state_hint = (
                                 db.query(GeoState).filter(GeoState.stateCode == src.stateCode).first()
                                 if src.stateCode
                                 else None
                             )
-                            for item in items[:5]:
+                            for item in rel_items[:8]:
                                 await process_discovered_item(db, run, item, src, None, state_hint)
                             if src.health:
                                 src.health.status = "HEALTHY"
@@ -874,8 +1012,11 @@ async def run_worldwide_validation_cycle(
 
                 rel_here = 0
                 for item in items:
-                    is_re, cat, rel_score, _ = classify_real_estate(item.title, item.raw_content)
-                    if not is_re:
+                    ver_ok, _ = is_verified_real_news_item(item.title, item.raw_content, item.source_url, item.source_name)
+                    if not ver_ok:
+                        continue
+                    strict_ok, _ = is_strict_real_estate_relevant(item.title, item.raw_content)
+                    if not strict_ok:
                         continue
                     rel_here += 1
                     relevant_total += 1

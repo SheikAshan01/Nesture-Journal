@@ -70,7 +70,7 @@ const CATEGORIES = [
 
 export default function CategoryRibbon() {
   const { theme } = useTheme();
-  const dragBaseRef = useRef({ height: 96 });
+  const dragBaseRef = useRef({ height: 96, widthPct: 100 });
   const [sectorCounts, setSectorCounts] = useState<Record<string, number>>({});
   const [countsLoaded, setCountsLoaded] = useState(false);
 
@@ -91,18 +91,27 @@ export default function CategoryRibbon() {
       .finally(() => setCountsLoaded(true));
   }, []);
 
+  const hiddenPages = theme?.hiddenPages || [];
+  const categoriesHidden = hiddenPages.includes('/category/residential');
+
   const orderedCategories = React.useMemo(() => {
-    if (!theme?.categoryOrder || !Array.isArray(theme.categoryOrder)) return CATEGORIES;
+    const visible = CATEGORIES.filter((cat) => !hiddenPages.includes(`/category/${cat.slug}`));
+    if (!theme?.categoryOrder || !Array.isArray(theme.categoryOrder)) return visible;
     const orderMap = new Map(theme.categoryOrder.map((slug, idx) => [slug.toLowerCase(), idx]));
-    return [...CATEGORIES].sort((a, b) => {
+    return [...visible].sort((a, b) => {
       const idxA = orderMap.has(a.slug.toLowerCase()) ? (orderMap.get(a.slug.toLowerCase()) as number) : 999;
       const idxB = orderMap.has(b.slug.toLowerCase()) ? (orderMap.get(b.slug.toLowerCase()) as number) : 999;
       return idxA - idxB;
     });
-  }, [theme?.categoryOrder]);
+  }, [theme?.categoryOrder, hiddenPages]);
+
+  if (categoriesHidden || orderedCategories.length === 0) {
+    return null;
+  }
 
   const cardHeightNum = parseInt((theme as any)?.categoryCardHeight || '96px', 10) || 96;
   const catCols = (theme as any)?.categoryColumns || '8';
+  const catWidthPct = Math.max(45, Math.min(100, Number((theme as any)?.categoryWidthPct) || 100));
   const colGridClass =
     catCols === '4'
       ? 'grid-cols-2 sm:grid-cols-4'
@@ -112,22 +121,26 @@ export default function CategoryRibbon() {
 
   return (
     <section className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-4">
-      <div className={`relative rounded-2xl grid ${colGridClass} gap-2 sm:gap-3`}>
+      <div
+        style={{ maxWidth: `${catWidthPct}%` }}
+        className={`mx-auto relative rounded-2xl grid ${colGridClass} gap-2 sm:gap-3`}
+      >
         <CustomizerSectionHandles
-          badgeText={`Categories: ${catCols}-Cols × ${cardHeightNum}px`}
+          badgeText={`Categories: ${catCols}-Cols • ${catWidthPct}% × ${cardHeightNum}px`}
           bottomLabel={`Resize Category Cards (${cardHeightNum}px)`}
-          sideLabel={`${catCols}-Cols`}
+          sideLabel={`Width ${catWidthPct}% • ${catCols}-Cols`}
           onDragStart={() => {
             dragBaseRef.current.height = cardHeightNum;
+            dragBaseRef.current.widthPct = catWidthPct;
           }}
           onVerticalDrag={(deltaY) => {
             const nextH = Math.max(64, Math.min(180, dragBaseRef.current.height + Math.round(deltaY / 2)));
             broadcastCustomizerResize({ categoryCardHeight: `${nextH}px` } as any);
           }}
           onHorizontalDrag={(deltaX) => {
-            const nextCols = deltaX > 40 ? '8' : deltaX < -40 ? '4' : '6';
-            if (nextCols !== catCols) {
-              broadcastCustomizerResize({ categoryColumns: nextCols } as any);
+            const nextW = Math.max(45, Math.min(100, dragBaseRef.current.widthPct + Math.round(deltaX / 10)));
+            if (nextW !== catWidthPct) {
+              broadcastCustomizerResize({ categoryWidthPct: nextW } as any);
             }
           }}
           onHorizontalClick={() => {

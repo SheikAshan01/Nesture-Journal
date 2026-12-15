@@ -30,6 +30,7 @@ from app.discovery.providers import (
     parse_google_news_entry,
     robots_cache,
 )
+from app.discovery.real_publisher_discovery import discover_and_sync_real_publishers
 from app.orchestrator.pipeline_runner import process_discovered_item
 from app.intelligence.pipeline import classify_real_estate, verify_india_location_with_evidence
 from app.core.config import get_settings
@@ -922,6 +923,21 @@ async def run_single_cycle(cycle_idx: int):
     await poll_worldwide_batch(cycle_idx, rss_provider, settings, stats)
     await poll_country_batch(cycle_idx, stats)
     await poll_overseas_subdivision_batch(cycle_idx, stats)
+
+    # Every 15 minutes (every 3rd 5-minute cycle), discover & add a few real, non-duplicate publisher websites
+    if cycle_idx % 3 == 0:
+        try:
+            pub_res = await discover_and_sync_real_publishers(
+                batch_size=80,
+                cycle_num=cycle_idx // 3,
+                max_new_this_run=15,
+            )
+            print(
+                f"[15m Source Discovery] Scanned {pub_res['feeds_scanned']} feeds | Added {pub_res['inserted']} real unique sources (Total: {pub_res['total_after']})",
+                flush=True,
+            )
+        except Exception as pub_err:
+            print(f"[15m Source Discovery] Notice: {pub_err}", flush=True)
 
     # Strictly preserve Unpublished Queue policy — NEVER auto-publish!
     db = SessionLocal()

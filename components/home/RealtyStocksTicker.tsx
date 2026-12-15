@@ -44,6 +44,9 @@ export default function RealtyStocksTicker() {
 
   const marqueeStocks = stocks.length ? [...stocks, ...stocks] : [];
 
+  const hiddenPages = theme?.hiddenPages || [];
+  const showRealtyStocks = !hiddenPages.includes('/realty-stocks');
+
   if (theme?.sections && theme.sections.ticker === false) {
     return null;
   }
@@ -76,13 +79,8 @@ export default function RealtyStocksTicker() {
             <div className="animate-ticker-marquee flex items-center space-x-4 sm:space-x-6 py-0.5">
               {marqueeStocks.map((stk, idx) => {
                 const isPositive = stk.percentChange >= 0;
-                return (
-                  <Link
-                    key={`${stk.symbol}-${idx}`}
-                    href="/realty-stocks"
-                    title={`${stk.name} (₹${stk.currentValue.toFixed(2)})`}
-                    className="flex items-center space-x-1.5 font-sans whitespace-nowrap text-[11px] sm:text-xs hover:bg-white px-2 py-1 rounded-lg border border-transparent hover:border-editorialBorder transition-all duration-200 cursor-pointer group"
-                  >
+                const inner = (
+                  <>
                     <span className="font-bold text-editorialText-primary group-hover:text-emerald-brand transition">
                       {stk.symbol}
                     </span>
@@ -98,6 +96,27 @@ export default function RealtyStocksTicker() {
                       {Math.abs(stk.percentChange).toFixed(2)}%
                     </span>
                     <span className="text-editorialBorder ml-1 font-normal">|</span>
+                  </>
+                );
+                if (!showRealtyStocks) {
+                  return (
+                    <div
+                      key={`${stk.symbol}-${idx}`}
+                      title={`${stk.name} (₹${stk.currentValue.toFixed(2)})`}
+                      className="flex items-center space-x-1.5 font-sans whitespace-nowrap text-[11px] sm:text-xs px-2 py-1 rounded-lg border border-transparent"
+                    >
+                      {inner}
+                    </div>
+                  );
+                }
+                return (
+                  <Link
+                    key={`${stk.symbol}-${idx}`}
+                    href="/realty-stocks"
+                    title={`${stk.name} (₹${stk.currentValue.toFixed(2)})`}
+                    className="flex items-center space-x-1.5 font-sans whitespace-nowrap text-[11px] sm:text-xs hover:bg-white px-2 py-1 rounded-lg border border-transparent hover:border-editorialBorder transition-all duration-200 cursor-pointer group"
+                  >
+                    {inner}
                   </Link>
                 );
               })}
@@ -111,14 +130,16 @@ export default function RealtyStocksTicker() {
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
             <span>NSE/BSE LIVE</span>
           </span>
-          <Link
-            href="/realty-stocks"
-            className="inline-flex items-center space-x-1 px-2.5 sm:px-3 py-1 rounded-full border border-emerald-brand/40 text-emerald-brand hover:bg-emerald-brand hover:text-white transition-all duration-200 text-[11px] sm:text-xs font-semibold whitespace-nowrap shadow-xs btn-press"
-          >
-            <span className="hidden xs:inline">View Market</span>
-            <span className="xs:hidden">Market</span>
-            <ArrowRight size={12} className="flex-shrink-0" />
-          </Link>
+          {showRealtyStocks && (
+            <Link
+              href="/realty-stocks"
+              className="inline-flex items-center space-x-1 px-2.5 sm:px-3 py-1 rounded-full border border-emerald-brand/40 text-emerald-brand hover:bg-emerald-brand hover:text-white transition-all duration-200 text-[11px] sm:text-xs font-semibold whitespace-nowrap shadow-xs btn-press"
+            >
+              <span className="hidden xs:inline">View Market</span>
+              <span className="xs:hidden">Market</span>
+              <ArrowRight size={12} className="flex-shrink-0" />
+            </Link>
+          )}
         </div>
       </div>
     </div>

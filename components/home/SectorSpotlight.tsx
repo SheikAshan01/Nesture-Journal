@@ -332,17 +332,12 @@ export default function SectorSpotlight() {
             <CustomizerSectionHandles
               badgeText={`Sector Grid: ${sectorCols}-Cols × ${sectorImgHeight}px`}
               bottomLabel={`Resize Sector Images (${sectorImgHeight}px)`}
-              sideLabel={`${sectorCols}-Cols`}
               onDragStart={() => {
                 dragBaseRef.current.imgHeight = sectorImgHeight;
               }}
               onVerticalDrag={(deltaY) => {
                 const nextH = Math.max(90, Math.min(280, dragBaseRef.current.imgHeight + Math.round(deltaY / 2)));
                 broadcastCustomizerResize({ sectorImageHeight: `${nextH}px` } as any);
-              }}
-              onHorizontalClick={() => {
-                const nextCols = sectorCols === '4' ? '3' : sectorCols === '3' ? '2' : '4';
-                broadcastCustomizerResize({ sectorColumns: nextCols } as any);
               }}
             />
 

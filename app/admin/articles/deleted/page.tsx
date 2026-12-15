@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import AdminLayout from '@/components/admin/AdminLayout';
+import AdminModal from '@/components/admin/AdminModal';
 import {
   Trash2,
   RotateCcw,
@@ -347,16 +348,15 @@ export default function ArticlesDeletePage() {
           </div>
         )}
 
-        {/* Confirmation Modal */}
-        {confirmState && (
-          <div
-            onClick={() => !busyId && setConfirmState(null)}
-            className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-2xs flex items-center justify-center p-4"
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4 animate-fade-in-up"
-            >
+        {/* Confirmation Modal (Portal Centered) */}
+        <AdminModal
+          open={!!confirmState}
+          onClose={() => !busyId && setConfirmState(null)}
+          closeDisabled={!!busyId}
+          maxWidthClass="max-w-md"
+        >
+          {confirmState && (
+            <div className="bg-white rounded-2xl w-full p-6 shadow-2xl border border-slate-200 space-y-4 animate-fade-in-up">
               <div className="flex items-start space-x-3">
                 <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center flex-shrink-0">
                   <AlertTriangle size={20} />
@@ -394,8 +394,8 @@ export default function ArticlesDeletePage() {
                 </button>
               </div>
             </div>
-          </div>
-        )}
+          )}
+        </AdminModal>
       </div>
     </AdminLayout>
   );

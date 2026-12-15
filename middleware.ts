@@ -6,6 +6,15 @@ import { NextRequest, NextResponse } from 'next/server';
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+  if (pathname.startsWith('/uploads/')) {
+    const filePart = pathname.slice('/uploads/'.length);
+    if (filePart && !filePart.includes('/') && !filePart.includes('..')) {
+      const rewriteUrl = request.nextUrl.clone();
+      rewriteUrl.pathname = `/api/media/file/${filePart}`;
+      return NextResponse.rewrite(rewriteUrl);
+    }
+  }
+
   const response = NextResponse.next();
 
   // Baseline security headers on all matched responses (including dynamic API routes)

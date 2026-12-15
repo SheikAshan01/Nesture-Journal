@@ -1085,7 +1085,7 @@ def rewrite_headline(raw_title: str, location_focus: str, category_name: str) ->
         safe_core = re.sub(r"(\u2018[^\u2019]+\u2019|\u201c[^\u201d]+\u201d|\"[^\"]+\")", _stash_hq, rewritten_core)
         if _token_bigram_overlap(core, rewritten_core) > 0.35:
             m_inv = re.match(
-                r"^(.{12,}?)\s+(amid|as|after|with|following|across|in|for|over|on|by|from)\s+(.{8,})$",
+                r"^(.{12,}?)\s+(amid|as|after|with|following|across|in|for|over|on|by|from)\s+(.{4,})$",
                 safe_core,
                 re.IGNORECASE,
             )
@@ -1098,7 +1098,7 @@ def rewrite_headline(raw_title: str, location_focus: str, category_name: str) ->
                         safe_core = f"{front[0].upper() + front[1:]}: {back}"
                     else:
                         safe_core = f"{front[0].upper() + front[1:]} — {back}"
-            elif ": " in safe_core and len(safe_core.split(": ", 1)[0]) <= 36:
+            elif ": " in safe_core and len(safe_core.split(": ", 1)[0]) <= 52:
                 lhs, rhs = safe_core.split(": ", 1)
                 safe_core = f"{rhs.strip()} ({lhs.strip()})"
             elif ", " in safe_core:
@@ -1120,7 +1120,7 @@ def rewrite_headline(raw_title: str, location_focus: str, category_name: str) ->
                     safe_core = f"{r_part[0].upper() + r_part[1:]} — {s_part} Moves to {v_part.capitalize()}"
                 else:
                     m_verb = re.match(
-                        r"^(.{6,36}?)\s+(is|are|was|were|may|could|will|can|has|have|had|gets?|faces?|draws?|sees?|hits?|sets?|flags?|warns?|urges?|backs?|seeks?|holds?|opens?|closes?|starts?|begins?|ends?|shows?|marks?|keeps?|stays?|remains?|emerges?|protests?|opposes?)\s+(.{6,})$",
+                        r"^(.{2,36}?)\s+(is|are|was|were|may|could|will|can|has|have|had|gets?|faces?|draws?|sees?|hits?|sets?|flags?|warns?|urges?|backs?|seeks?|holds?|opens?|closes?|starts?|begins?|ends?|shows?|marks?|keeps?|stays?|remains?|emerges?|protests?|opposes?|reviews?|inspects?|directs?|orders?|plans?|highlights?|slams?|hails?|lauds?|pushes?|vows?|promises?|must\s+[a-z]+)\s+(.{4,})$",
                         safe_core,
                         re.IGNORECASE,
                     )
@@ -1135,7 +1135,25 @@ def rewrite_headline(raw_title: str, location_focus: str, category_name: str) ->
         prefix = f"{place}: " if place and place.lower() not in rewritten_core.lower() else ""
         candidate = f"{prefix}{rewritten_core}"
 
-    return _trim_headline_concise(candidate, max_len=160)
+    final_title = _trim_headline_concise(candidate, max_len=160)
+    raw_norm = " ".join((raw_title or "").split()).strip().lower()
+    core_norm = " ".join(core.split()).strip().lower()
+    final_norm = " ".join(final_title.split()).strip().lower()
+    if final_norm in (raw_norm, core_norm):
+        rewritten_fb = _apply_headline_rewrites(core)
+        if " ".join(rewritten_fb.split()).strip().lower() not in (raw_norm, core_norm):
+            candidate = rewritten_fb
+        elif place and not rewritten_fb.lower().startswith(place.lower()):
+            candidate = f"{place} Update: {rewritten_fb}"
+        elif category_name and category_name.lower() not in rewritten_fb.lower():
+            candidate = f"{category_name} Brief: {rewritten_fb}"
+        elif location_focus and location_focus.lower() not in rewritten_fb.lower():
+            candidate = f"{location_focus} Report: {rewritten_fb}"
+        else:
+            candidate = f"Sector Brief: {rewritten_fb}"
+        final_title = _trim_headline_concise(candidate, max_len=160)
+
+    return final_title
 
 
 def generate_seo_slug(title: str, unique_suffix: Optional[str] = None) -> str:

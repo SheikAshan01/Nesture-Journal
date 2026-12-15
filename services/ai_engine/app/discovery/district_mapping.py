@@ -212,6 +212,24 @@ def sync_district_source_mappings(db: Session) -> Dict[str, int]:
         for m in db.query(DistrictSourceMapping).all()
     }
 
+    # Pre-index sources by stateCode so we never iterate 5,500+ sources x 802 districts
+    sources_by_state: Dict[str, List[NewsSource]] = {}
+    national_sources: List[NewsSource] = []
+    cross_state_sources: List[NewsSource] = []
+    for s in sources:
+        if s.stateCode and s.stateCode.startswith("INTL-"):
+            continue
+        if s.stateCode == "IN":
+            if s.name.startswith("India "):
+                national_sources.append(s)
+            continue
+        if s.name in REGIONAL_CROSS_STATE_MAP:
+            cross_state_sources.append(s)
+        if s.stateCode:
+            sources_by_state.setdefault(s.stateCode, []).append(s)
+        elif s.name not in REGIONAL_CROSS_STATE_MAP:
+            national_sources.append(s)
+
     created = 0
     updated = 0
 
@@ -219,12 +237,31 @@ def sync_district_source_mappings(db: Session) -> Dict[str, int]:
         st = states_by_id.get(dist.stateId)
         if not st:
             continue
-        for src in sources:
+        candidate_sources = (
+            sources_by_state.get(st.stateCode, [])
+            + (sources_by_state.get("IN-NE", []) if st.stateCode in NE_STATE_CODES else [])
+            + cross_state_sources
+            + national_sources
+        )
+        for src in candidate_sources:
             is_healthy = (src.health is None) or (src.health.status in ("HEALTHY", "UNKNOWN"))
             scope: Optional[str] = None
             conf = 0.70
 
-            if src.stateCode and (src.stateCode == st.stateCode or (src.stateCode == "IN-NE" and st.stateCode in NE_STATE_CODES)):
+            if src.sourceType == "GOOGLE_RSS":
+                # Dynamic district/state/global wires: map district wire strictly to its own district; skip INTL-*
+                if src.stateCode and src.stateCode.startswith("INTL-"):
+                    continue
+                if src.stateCode == st.stateCode and src.name.lower().startswith(f"{dist.name.lower()}, "):
+                    scope = "DISTRICT"
+                    conf = 0.85
+                elif src.stateCode == st.stateCode:
+                    scope = "STATE"
+                    conf = 0.80
+                elif src.stateCode == "IN":
+                    scope = "NATIONAL"
+                    conf = 0.60
+            elif src.stateCode and (src.stateCode == st.stateCode or (src.stateCode == "IN-NE" and st.stateCode in NE_STATE_CODES)):
                 if src.name in CITY_SOURCE_KEYWORDS:
                     if _district_matches_city_source(dist, src.name):
                         scope = "DISTRICT"
@@ -290,4 +327,83 @@ def sync_district_source_mappings(db: Session) -> Dict[str, int]:
         "mappingsUpdated": updated,
         "activeDistricts": len(districts),
         **status_counts,
+    }
+
+
+def ensure_default_sources_and_mappings(db: Session) -> Dict[str, int]:
+    """Seed DEFAULT_INDIA_SOURCES plus 802 district + 240+ global wire feeds into NewsSource (1,100+ total) and sync mappings."""
+    from app.db.models import GeoCountry
+    from app.discovery.providers import DEFAULT_INDIA_SOURCES, build_district_and_global_wire_feeds
+
+    existing_by_name = {s.name: s for s in db.query(NewsSource).all()}
+    legacy_disabled = {"PropNewsTime India", "Garhwal Post"}
+    added = 0
+
+    for src in DEFAULT_INDIA_SOURCES:
+        desired_enabled = bool(src.get("isEnabled", True)) and (src["name"] not in legacy_disabled)
+        if src["name"] not in existing_by_name:
+            obj = NewsSource(
+                name=src["name"],
+                baseUrl=src["baseUrl"],
+                feedUrl=src["feedUrl"],
+                sourceType=src["sourceType"],
+                language=src["language"],
+                stateCode=src.get("stateCode"),
+                credibilityScore=src["credibilityScore"],
+                pollIntervalMinutes=src["pollIntervalMinutes"],
+                isEnabled=desired_enabled,
+            )
+            db.add(obj)
+            db.flush()
+            db.add(SourceHealth(sourceId=obj.id, status="HEALTHY" if desired_enabled else "NEVER_TESTED"))
+            existing_by_name[src["name"]] = obj
+            added += 1
+
+    dist_pairs = [
+        (d.name, s.name, s.stateCode)
+        for d, s in db.query(GeoDistrict, GeoState)
+        .join(GeoState, GeoDistrict.stateId == GeoState.id)
+        .filter(GeoDistrict.isActive == True, GeoState.isActive == True)  # noqa: E712
+        .all()
+    ]
+    state_pairs = [
+        (s.name, s.stateCode)
+        for s in db.query(GeoState).filter(GeoState.isActive == True).all()  # noqa: E712
+    ]
+    countries = [
+        (c.iso2, c.name)
+        for c in db.query(GeoCountry).filter(GeoCountry.isActive == True).all()  # noqa: E712
+    ]
+
+    new_wire_objs: List[NewsSource] = []
+    for wf in build_district_and_global_wire_feeds(dist_pairs, countries, state_pairs=state_pairs):
+        if wf["name"] not in existing_by_name:
+            obj = NewsSource(
+                name=wf["name"],
+                baseUrl=wf["baseUrl"],
+                feedUrl=wf["feedUrl"],
+                sourceType=wf["sourceType"],
+                language=wf["language"],
+                stateCode=wf["stateCode"],
+                credibilityScore=wf["credibilityScore"],
+                pollIntervalMinutes=wf["pollIntervalMinutes"],
+                isEnabled=True,
+            )
+            db.add(obj)
+            new_wire_objs.append(obj)
+            existing_by_name[wf["name"]] = obj
+            added += 1
+
+    if new_wire_objs:
+        db.flush()
+        for obj in new_wire_objs:
+            db.add(SourceHealth(sourceId=obj.id, status="HEALTHY"))
+
+    db.commit()
+    map_res = sync_district_source_mappings(db)
+    total_active = db.query(NewsSource).filter(NewsSource.isEnabled == True).count()  # noqa: E712
+    return {
+        "sourcesAdded": added,
+        "totalActiveSources": total_active,
+        **map_res,
     }

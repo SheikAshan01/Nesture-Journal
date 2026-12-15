@@ -1,8 +1,10 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef, Suspense } from 'react';
 import { usePathname } from 'next/navigation';
+import StorefrontRuntime from '@/components/common/StorefrontRuntime';
 import {
+  CustomUiBlock,
   DEFAULT_THEME,
   GOOGLE_FONTS_STYLESHEET_URL,
   ThemeConfig,
@@ -64,16 +66,26 @@ export function applyThemeToDOM(t: Partial<ThemeConfig>) {
   }
 }
 
+export type StudioInteractionMode = 'section' | 'element' | 'draw-box';
+
 interface ThemeContextType {
   theme: ThemeConfig;
   loading: boolean;
   updateThemeLocally: (t: ThemeConfig) => void;
+  draftBlock: CustomUiBlock | null;
+  selectedSectionKey: string | null;
+  selectedElementKey: string | null;
+  studioMode: StudioInteractionMode;
 }
 
 const ThemeContext = createContext<ThemeContextType>({
   theme: DEFAULT_THEME,
   loading: true,
   updateThemeLocally: () => {},
+  draftBlock: null,
+  selectedSectionKey: null,
+  selectedElementKey: null,
+  studioMode: 'section',
 });
 
 export function useTheme() {
@@ -88,21 +100,16 @@ export default function ThemeProvider({
   initialTheme?: ThemeConfig;
 }) {
   const pathname = usePathname();
+  const lastTrackedPathRef = useRef<string | null>(null);
   const [theme, setTheme] = useState<ThemeConfig>(() => {
     if (initialTheme) {
-      const normalized = normalizeTheme(initialTheme);
-      if (typeof window !== 'undefined') {
-        applyThemeToDOM(normalized);
-      }
-      return normalized;
+      return normalizeTheme(initialTheme);
     }
     if (typeof window !== 'undefined') {
       try {
         const cached = localStorage.getItem('nesture_theme');
         if (cached) {
-          const parsed = normalizeTheme(JSON.parse(cached));
-          applyThemeToDOM(parsed);
-          return parsed;
+          return normalizeTheme(JSON.parse(cached));
         }
       } catch {}
     }
@@ -110,6 +117,10 @@ export default function ThemeProvider({
   });
 
   const [loading] = useState(false);
+  const [draftBlock, setDraftBlock] = useState<CustomUiBlock | null>(null);
+  const [selectedSectionKey, setSelectedSectionKey] = useState<string | null>(null);
+  const [selectedElementKey, setSelectedElementKey] = useState<string | null>(null);
+  const [studioMode, setStudioMode] = useState<StudioInteractionMode>('section');
 
   const updateThemeLocally = useCallback((newTheme: ThemeConfig) => {
     const normalized = normalizeTheme(newTheme);
@@ -135,6 +146,105 @@ export default function ThemeProvider({
       }
     }
   }, [pathname, theme.backgroundColor]);
+
+  // Lightweight non-blocking first-party GA4-style tracker for public routes only (excludes Studio preview)
+  useEffect(() => {
+    if (!pathname || pathname.startsWith('/admin')) return;
+    if (typeof window !== 'undefined') {
+      const qs = new URLSearchParams(window.location.search);
+      let inStudioFrame = false;
+      try {
+        inStudioFrame =
+          window.self !== window.top &&
+          (qs.get('customize') === '1' || sessionStorage.getItem('nj_studio_preview') === '1');
+      } catch {}
+      if (qs.get('customize') === '1' || inStudioFrame) return;
+    }
+
+    let visitorId = '';
+    try {
+      visitorId = localStorage.getItem('nj_vid') || '';
+      if (!visitorId) {
+        visitorId = `u_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+        localStorage.setItem('nj_vid', visitorId);
+      }
+    } catch {}
+
+    const tz =
+      typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone || null : null;
+    const params =
+      typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    const utmSource = params?.get('utm_source') || null;
+    const utmMedium = params?.get('utm_medium') || null;
+    const utmCampaign = params?.get('utm_campaign') || null;
+
+    if (lastTrackedPathRef.current !== pathname) {
+      lastTrackedPathRef.current = pathname;
+      const eventType = pathname.startsWith('/articles/') ? 'ARTICLE_VIEW' : 'PAGE_VIEW';
+      fetch('/api/analytics', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          eventType,
+          path: pathname,
+          referrer: typeof document !== 'undefined' ? document.referrer || null : null,
+          visitorId: visitorId || null,
+          utmSource,
+          utmMedium,
+          utmCampaign,
+          timezone: tz,
+        }),
+        keepalive: true,
+      }).catch(() => {});
+    }
+
+    const enteredAt = Date.now();
+    let maxScroll = 0;
+    let sentEngagement = false;
+
+    const onScroll = () => {
+      if (typeof document === 'undefined' || typeof window === 'undefined') return;
+      const docEl = document.documentElement;
+      const scrollable = Math.max(1, docEl.scrollHeight - window.innerHeight);
+      const pct = Math.min(100, Math.round((window.scrollY / scrollable) * 100));
+      if (pct > maxScroll) maxScroll = pct;
+    };
+
+    const sendEngagement = () => {
+      if (sentEngagement) return;
+      const durationSec = Math.min(3600, Math.round((Date.now() - enteredAt) / 1000));
+      if (durationSec < 1 && maxScroll < 5) return;
+      sentEngagement = true;
+      fetch('/api/analytics', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          eventType: 'ENGAGEMENT',
+          path: pathname,
+          visitorId: visitorId || null,
+          durationSec,
+          scrollPct: maxScroll,
+          timezone: tz,
+        }),
+        keepalive: true,
+      }).catch(() => {});
+    };
+
+    const onVisChange = () => {
+      if (document.visibilityState === 'hidden') sendEngagement();
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    document.addEventListener('visibilitychange', onVisChange);
+    window.addEventListener('pagehide', sendEngagement);
+
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      document.removeEventListener('visibilitychange', onVisChange);
+      window.removeEventListener('pagehide', sendEngagement);
+      sendEngagement();
+    };
+  }, [pathname]);
 
   useEffect(() => {
     // 1. Fetch live theme from database API with no-store cache
@@ -167,25 +277,71 @@ export default function ThemeProvider({
     window.addEventListener('nesture_theme_change', handleSync);
     window.addEventListener('storage', handleSync);
 
+    const applyIncomingStudioPayload = (payload: any) => {
+      if (!payload || typeof payload !== 'object') return;
+      if (payload.type === 'STUDIO_DRAFT_BLOCK') {
+        setDraftBlock(payload.draftBlock || null);
+        if ('selectedSectionKey' in payload) {
+          setSelectedSectionKey(payload.selectedSectionKey || null);
+        }
+        return;
+      }
+      if (payload.type === 'STUDIO_SELECT_SECTION') {
+        if ('sectionKey' in payload) {
+          setSelectedSectionKey(payload.sectionKey || null);
+        }
+        return;
+      }
+      if (payload.type === 'STUDIO_SET_MODE') {
+        if (payload.mode === 'section' || payload.mode === 'element' || payload.mode === 'draw-box') {
+          setStudioMode(payload.mode);
+        }
+        return;
+      }
+      if (payload.type === 'STUDIO_SELECT_ELEMENT') {
+        if ('elementKey' in payload) {
+          setSelectedElementKey(payload.elementKey || null);
+        }
+        return;
+      }
+      const nextTheme = payload.type === 'THEME_UPDATE' ? payload.theme : payload.theme || payload;
+      if (
+        nextTheme &&
+        typeof nextTheme === 'object' &&
+        (nextTheme.primaryColor ||
+          nextTheme.backgroundColor ||
+          nextTheme.navyColor ||
+          nextTheme.pageOverrides ||
+          nextTheme.sectionOverrides ||
+          nextTheme.elementOverrides ||
+          nextTheme.customBlocks)
+      ) {
+        setTheme((prev) => {
+          const merged = normalizeTheme({ ...prev, ...nextTheme });
+          applyThemeToDOM(merged);
+          return merged;
+        });
+      }
+    };
+
+    const handleWindowMessage = (event: MessageEvent) => {
+      applyIncomingStudioPayload(event.data);
+    };
+    window.addEventListener('message', handleWindowMessage);
+
     // 3. BroadcastChannel for instant cross-tab sync
     let bc: BroadcastChannel | null = null;
     try {
       bc = new BroadcastChannel('nesture_theme_channel');
       bc.onmessage = (event) => {
-        const nextTheme = event.data?.theme || event.data;
-        if (nextTheme && typeof nextTheme === 'object' && (nextTheme.primaryColor || nextTheme.backgroundColor || nextTheme.navyColor)) {
-          setTheme((prev) => {
-            const merged = normalizeTheme({ ...prev, ...nextTheme });
-            applyThemeToDOM(merged);
-            return merged;
-          });
-        }
+        applyIncomingStudioPayload(event.data);
       };
     } catch {}
 
     return () => {
       window.removeEventListener('nesture_theme_change', handleSync);
       window.removeEventListener('storage', handleSync);
+      window.removeEventListener('message', handleWindowMessage);
       if (bc) {
         try {
           bc.close();
@@ -195,8 +351,20 @@ export default function ThemeProvider({
   }, []);
 
   return (
-    <ThemeContext.Provider value={{ theme, loading, updateThemeLocally }}>
-      {children}
+    <ThemeContext.Provider
+      value={{
+        theme,
+        loading,
+        updateThemeLocally,
+        draftBlock,
+        selectedSectionKey,
+        selectedElementKey,
+        studioMode,
+      }}
+    >
+      <Suspense fallback={children}>
+        <StorefrontRuntime theme={theme}>{children}</StorefrontRuntime>
+      </Suspense>
     </ThemeContext.Provider>
   );
 }

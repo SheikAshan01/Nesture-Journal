@@ -58,7 +58,12 @@ export async function POST(req: NextRequest) {
       processed = await processAndSaveImage(buffer, file.name, file.type, altText);
     } catch (validationErr: any) {
       const msg = String(validationErr?.message || '');
-      if (msg.includes('Unsupported image type') || msg.includes('exceeds maximum')) {
+      if (
+        msg.includes('Unsupported image type') ||
+        msg.includes('Unsupported media type') ||
+        msg.includes('exceeds maximum') ||
+        msg.includes('Input buffer contains unsupported image format')
+      ) {
         return NextResponse.json({ error: msg }, { status: 400 });
       }
       throw validationErr;
@@ -69,11 +74,25 @@ export async function POST(req: NextRequest) {
       action: 'MEDIA_UPLOAD',
       entityType: 'ArticleImage',
       entityId: processed.id,
-      details: { filename: processed.filename, size: processed.fileSize },
+      details: {
+        filename: processed.filename,
+        originalSize: processed.originalSize,
+        fileSize: processed.fileSize,
+        savedPercent: processed.savedPercent,
+      },
       ipAddress: getClientIp(req),
     });
 
-    return NextResponse.json({ success: true, media: processed }, { status: 201 });
+    return NextResponse.json(
+      {
+        success: true,
+        media: processed,
+        originalSize: processed.originalSize,
+        fileSize: processed.fileSize,
+        savedPercent: processed.savedPercent,
+      },
+      { status: 201 }
+    );
   } catch (error) {
     console.error('Media upload error:', error);
     return safeServerError('Failed to upload media');

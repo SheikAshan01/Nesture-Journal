@@ -441,6 +441,89 @@ export async function rewriteScrapedStoryToUnique(story: ScrapedStory): Promise<
   return localEditorialRewrite(story);
 }
 
+const REALTY_INCLUDE_RE =
+  /\b(real\s+estate|realty|property|properties|housing|residential|apartment|apartments|flat|flats|villa|villas|penthouse|township|rera|homebuyer|home\s+loan|mortgage|reit|reits|commercial\s+space|office\s+leasing|office\s+space|grade[-\s]?a\s+office|co[-\s]?working|warehousing|logistics\s+park|industrial\s+park|land\s+parcel|land\s+acquisition|stamp\s+duty|circle\s+rate|ready\s+reckoner|urban\s+infrastructure|smart\s+city|metro\s+corridor|expressway|airport\s+corridor|zoning|fsi|far\b|proptech|builder|builders|developer|developers|construction\s+project|affordable\s+housing|luxury\s+home)\b/i;
+
+const OFF_TOPIC_EXCLUDE_RE =
+  /\b(cricket|ipl|t20|odi|test\s+match|fifa|football|tennis|badminton|olympics|bollywood|hollywood|box\s+office|celebrity|horoscope|astrology|recipe|murder|homicide|robbery|theft|sexual\s+assault|kidnap|drug\s+bust|weather\s+forecast|monsoon\s+alert|election\s+rally)\b/i;
+
+const SPAM_OR_SATIRE_DOMAINS = new Set([
+  'theonion.com',
+  'babylonbee.com',
+  'clickhole.com',
+  'worldnewsdailyreport.com',
+  'empirenews.net',
+  'huzlers.com',
+  'nationalreport.net',
+  'weeklyworldnews.com',
+  'prnewswire.com',
+  'globenewswire.com',
+  'einpresswire.com',
+  'accesswire.com',
+  'openpr.com',
+  'issuewire.com',
+]);
+
+const FAKE_CLICKBAIT_RE =
+  /\b(you\s+won'?t\s+believe|100%\s*guaranteed\s*return|miracle\s+(?:profit|return)|get\s+rich\s+quick|unconfirmed\s+rumor|shocking\s+viral|sponsored\s+post|paid\s+promotion|crypto\s+giveaway|double\s+your\s+money|secret\s+loophole|click\s+here\s+to\s+claim)\b/i;
+
+export function isVerifiedRealNewsStory(
+  title: string,
+  summary: string,
+  sourceUrl: string,
+  sourceName: string
+): boolean {
+  if (!sourceName || sourceName.trim().length < 2) return false;
+  if (!sourceUrl || !/^https?:\/\//i.test(sourceUrl.trim())) return false;
+
+  let hostname = '';
+  try {
+    const parsed = new URL(sourceUrl.trim());
+    hostname = parsed.hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+
+  if (
+    !hostname ||
+    hostname === 'localhost' ||
+    hostname === '127.0.0.1' ||
+    hostname === '0.0.0.0' ||
+    hostname === '::1' ||
+    hostname.startsWith('10.') ||
+    hostname.startsWith('192.168.') ||
+    hostname.startsWith('169.254.') ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(hostname) ||
+    hostname.endsWith('.local')
+  ) {
+    return false;
+  }
+
+  for (const blocked of Array.from(SPAM_OR_SATIRE_DOMAINS)) {
+    if (hostname === blocked || hostname.endsWith(`.${blocked}`)) {
+      return false;
+    }
+  }
+
+  const combined = `${title || ''} ${summary || ''}`;
+  if (FAKE_CLICKBAIT_RE.test(combined)) {
+    return false;
+  }
+
+  return true;
+}
+
+export function isRelevantRealEstateStory(title: string, summary = ''): boolean {
+  const combined = `${title || ''} ${summary || ''}`.trim();
+  if (!combined) return false;
+  const hasRealtySignal = REALTY_INCLUDE_RE.test(combined);
+  if (!hasRealtySignal) return false;
+  if (OFF_TOPIC_EXCLUDE_RE.test(title || '') && !/\b(rera|real\s+estate|property|housing|land|reit|expressway|metro)\b/i.test(title || '')) {
+    return false;
+  }
+  return true;
+}
+
 export function classifyCategory(title: string, content: string, defaultCat = 'general'): string {
   const text = `${title} ${content}`.toLowerCase();
 
@@ -676,6 +759,13 @@ export async function scrapeWorldwideFeeds(): Promise<{
         fetched = stories.length;
 
         for (const story of stories.slice(0, 6)) {
+          if (
+            !isVerifiedRealNewsStory(story.title, story.shortDescription, story.sourceUrl, story.sourceName) ||
+            !isRelevantRealEstateStory(story.title, story.shortDescription)
+          ) {
+            continue;
+          }
+
           const rawBaseSlug = slugify(story.title);
           if (!rawBaseSlug) continue;
 

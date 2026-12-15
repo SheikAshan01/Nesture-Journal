@@ -88,7 +88,8 @@ export default function LatestInsightsSection() {
   const [marketRange, setMarketRange] = useState<MarketRange>('6mo');
   const [marketLoading, setMarketLoading] = useState(false);
   const [geoSummary, setGeoSummary] = useState<GeoCoverageSummary | null>(null);
-  const dragBaseRef = useRef({ imgHeight: 180, marketHeight: 404 });
+  const insightsRowRef = useRef<HTMLDivElement>(null);
+  const dragBaseRef = useRef({ imgHeight: 180, marketHeight: 404, widthPct: 58, rowWidth: 1200 });
 
   const fetchMarket = async (r: MarketRange) => {
     setMarketLoading(true);
@@ -165,12 +166,16 @@ export default function LatestInsightsSection() {
     setBookmarked((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
+  const hiddenPages = theme?.hiddenPages || [];
+  const isPageVisible = (p: string) => !hiddenPages.includes(p);
+
   if (theme?.sections && theme.sections.latestInsights === false) {
     return null;
   }
 
   const showMarketIntelligence = theme?.sections?.marketIntelligence !== false;
   const cols = theme?.insightsCardColumns || '2';
+  const widthPct = Math.max(35, Math.min(100, Number((theme as any)?.insightsWidthPct) || 58));
   const imgHeightNum = parseInt(theme?.insightsCardImageHeight || '180px', 10) || 180;
   const marketHeightNum = parseInt(theme?.marketWidgetHeight || '404px', 10) || 404;
   const colClass =
@@ -193,36 +198,47 @@ export default function LatestInsightsSection() {
           </div>
         </div>
 
-        <Link
-          href="/articles"
-          className="text-xs font-semibold text-emerald-brand hover:underline flex items-center space-x-1 group flex-shrink-0"
-        >
-          <span>View All Articles</span>
-          <ArrowRight size={13} className="group-hover:translate-x-1 transition duration-200" />
-        </Link>
+        {isPageVisible('/articles') && (
+          <Link
+            href="/articles"
+            className="text-xs font-semibold text-emerald-brand hover:underline flex items-center space-x-1 group flex-shrink-0"
+          >
+            <span>View All Articles</span>
+            <ArrowRight size={13} className="group-hover:translate-x-1 transition duration-200" />
+          </Link>
+        )}
       </div>
 
-      {/* Main Grid: Articles on Left (7 Cols), Market Intelligence on Right (5 Cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6">
+      {/* Main Row: Articles on Left (Resizable %), Market Intelligence on Right */}
+      <div ref={insightsRowRef} className="flex flex-col lg:flex-row lg:flex-wrap items-start gap-5 sm:gap-6">
         {/* Left: Article Cards Grid */}
         <div
-          className={`${showMarketIntelligence ? 'lg:col-span-7' : 'lg:col-span-12'} grid ${colClass} gap-4 sm:gap-5 relative rounded-2xl`}
+          style={
+            {
+              '--insights-w': showMarketIntelligence ? `${widthPct}%` : '100%',
+            } as React.CSSProperties
+          }
+          className={`w-full lg:w-[var(--insights-w)] flex-shrink-0 grid ${colClass} gap-4 sm:gap-5 relative rounded-2xl`}
         >
           <CustomizerSectionHandles
-            badgeText={`Insights: ${cols}-Cols × ${imgHeightNum}px`}
+            badgeText={`Insights: ${cols}-Cols • ${widthPct}% × ${imgHeightNum}px`}
             bottomLabel={`Resize Card Image (${imgHeightNum}px)`}
-            sideLabel={`${cols}-Cols`}
+            sideLabel={`Width ${widthPct}% • ${cols}-Cols`}
             onDragStart={() => {
               dragBaseRef.current.imgHeight = imgHeightNum;
+              dragBaseRef.current.widthPct = widthPct;
+              dragBaseRef.current.rowWidth = insightsRowRef.current?.getBoundingClientRect().width || 1200;
             }}
             onVerticalDrag={(deltaY) => {
               const nextH = Math.max(80, Math.min(420, dragBaseRef.current.imgHeight + Math.round(deltaY / 2)));
               broadcastCustomizerResize({ insightsCardImageHeight: `${nextH}px` });
             }}
             onHorizontalDrag={(deltaX) => {
-              const nextCols = deltaX > 40 ? '3' : deltaX < -40 ? '1' : '2';
-              if (nextCols !== cols) {
-                broadcastCustomizerResize({ insightsCardColumns: nextCols });
+              const rowW = Math.max(320, dragBaseRef.current.rowWidth || 1200);
+              const deltaPct = Math.round((deltaX / rowW) * 100);
+              const nextW = Math.max(35, Math.min(100, dragBaseRef.current.widthPct + deltaPct));
+              if (nextW !== widthPct) {
+                broadcastCustomizerResize({ insightsWidthPct: nextW });
               }
             }}
             onHorizontalClick={() => {
@@ -351,17 +367,28 @@ export default function LatestInsightsSection() {
             style={{
               minHeight: theme?.marketWidgetHeight || '404px',
             }}
-            className="lg:col-span-5 flex flex-col h-fit self-start relative rounded-xl min-w-0"
+            className="w-full lg:flex-1 lg:min-w-[300px] flex flex-col h-fit self-start relative rounded-xl"
           >
             <CustomizerSectionHandles
-              badgeText={`Market Widget: ${marketHeightNum}px`}
+              badgeText={`Market Widget: ${100 - widthPct}% × ${marketHeightNum}px`}
               bottomLabel={`Resize Market Widget (${marketHeightNum}px)`}
+              sideLabel={`Width ${Math.max(20, 100 - widthPct)}%`}
               onDragStart={() => {
                 dragBaseRef.current.marketHeight = marketHeightNum;
+                dragBaseRef.current.widthPct = widthPct;
+                dragBaseRef.current.rowWidth = insightsRowRef.current?.getBoundingClientRect().width || 1200;
               }}
               onVerticalDrag={(deltaY) => {
                 const nextH = Math.max(240, Math.min(800, dragBaseRef.current.marketHeight + deltaY));
                 broadcastCustomizerResize({ marketWidgetHeight: `${nextH}px` });
+              }}
+              onHorizontalDrag={(deltaX) => {
+                const rowW = Math.max(320, dragBaseRef.current.rowWidth || 1200);
+                const deltaPct = Math.round((deltaX / rowW) * 100);
+                const nextInsightsW = Math.max(35, Math.min(75, dragBaseRef.current.widthPct - deltaPct));
+                if (nextInsightsW !== widthPct) {
+                  broadcastCustomizerResize({ insightsWidthPct: nextInsightsW });
+                }
               }}
             />
             {/* Header pill */}
@@ -486,13 +513,15 @@ export default function LatestInsightsSection() {
                       Pan-India &amp; Global Coverage
                     </span>
                   </div>
-                  <Link
-                    href="/articles"
-                    className="text-[10px] font-mono text-gray-300 hover:text-emerald-light inline-flex items-center gap-1 flex-shrink-0 transition"
-                  >
-                    <span>Explore Regions</span>
-                    <ArrowRight size={10} />
-                  </Link>
+                  {isPageVisible('/articles') && (
+                    <Link
+                      href="/articles"
+                      className="text-[10px] font-mono text-gray-300 hover:text-emerald-light inline-flex items-center gap-1 flex-shrink-0 transition"
+                    >
+                      <span>Explore Regions</span>
+                      <ArrowRight size={10} />
+                    </Link>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -554,13 +583,15 @@ export default function LatestInsightsSection() {
                   </div>
                 </div>
 
-                <Link
-                  href="/market-intelligence"
-                  className="w-full sm:w-auto text-center px-3 sm:px-3.5 py-1.5 sm:py-2 bg-emerald-deep hover:bg-emerald-brand text-white rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap shadow-xs transition flex items-center justify-center space-x-1 flex-shrink-0 btn-press"
-                >
-                  <span>Explore Insights</span>
-                  <ArrowRight size={12} />
-                </Link>
+                {isPageVisible('/market-intelligence') && (
+                  <Link
+                    href="/market-intelligence"
+                    className="w-full sm:w-auto text-center px-3 sm:px-3.5 py-1.5 sm:py-2 bg-emerald-deep hover:bg-emerald-brand text-white rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap shadow-xs transition flex items-center justify-center space-x-1 flex-shrink-0 btn-press"
+                  >
+                    <span>Explore Insights</span>
+                    <ArrowRight size={12} />
+                  </Link>
+                )}
               </div>
             </div>
           </div>

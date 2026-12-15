@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
+import AdminModal from '@/components/admin/AdminModal';
 import {
   Upload,
   Trash2,
@@ -92,13 +93,29 @@ export default function AdminMediaPage() {
         return;
       }
 
-      setSuccess('Image compressed to fast WebP format and saved to your Media Library.');
+      const origSize = Number(data?.media?.originalSize || file.size || 0);
+      const compSize = Number(data?.media?.fileSize || 0);
+      const savedPct =
+        typeof data?.media?.savedPercent === 'number'
+          ? data.media.savedPercent
+          : origSize > 0 && compSize > 0
+          ? Math.max(0, Math.round(((origSize - compSize) / origSize) * 100))
+          : 0;
+
+      if (origSize > 0 && compSize > 0) {
+        setSuccess(
+          `Uploaded & compressed: ${(origSize / 1024).toFixed(0)} KB -> ${(compSize / 1024).toFixed(0)} KB WebP (-${savedPct}% saved)!`
+        );
+      } else {
+        setSuccess('Image compressed to fast WebP format and saved to your Media Library.');
+      }
+
       setFile(null);
       setPreviewUrl(null);
       setAltText('');
       if (fileInputRef.current) fileInputRef.current.value = '';
       fetchMedia(searchQuery);
-      setTimeout(() => setSuccess(''), 3500);
+      setTimeout(() => setSuccess(''), 5000);
     } catch {
       setError('Upload failed due to a network error.');
     } finally {
@@ -151,14 +168,14 @@ export default function AdminMediaPage() {
                 </span>
               </span>
               <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-[#1877F2] border border-blue-200">
-                <span>Auto WebP Optimization</span>
+                <span>Auto WebP Compression</span>
               </span>
             </div>
             <h1 className="font-serif font-extrabold text-2xl sm:text-3xl text-slate-900 tracking-tight">
               Media Library &amp; Photo Optimizer
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 mt-1">
-              Upload news photos, automatically compress them for fast page loads, and copy ready-to-use image links.
+              Upload any image format, automatically compress it to fast WebP, and copy ready-to-use image links.
             </p>
           </div>
 
@@ -199,12 +216,14 @@ export default function AdminMediaPage() {
 
         {/* Drag-and-Drop Upload Card */}
         <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/90 shadow-xs space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-serif font-bold text-base text-slate-900 flex items-center space-x-2">
               <Upload size={18} className="text-[#008F5A]" />
               <span>Upload New Photo</span>
             </h2>
-            <span className="text-[11px] text-slate-400 font-medium">PNG, JPG, WebP supported</span>
+            <span className="text-[11px] text-slate-500 font-medium">
+              Supports JPG, PNG, WebP, AVIF, GIF, BMP, TIFF, SVG, HEIC — Auto-compressed to WebP
+            </span>
           </div>
 
           <form onSubmit={handleUpload} className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
@@ -230,7 +249,7 @@ export default function AdminMediaPage() {
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/png, image/jpeg, image/webp"
+                accept="image/*,.heic,.heif,.avif,.webp,.bmp,.tiff,.tif,.gif,.svg,.ico"
                 onChange={(e) => selectFile(e.target.files ? e.target.files[0] : null)}
                 className="hidden"
               />
@@ -247,10 +266,12 @@ export default function AdminMediaPage() {
               )}
               <div className="min-w-0">
                 <div className="text-xs font-bold text-slate-800 truncate">
-                  {file ? file.name : 'Click or drag an image here'}
+                  {file ? file.name : 'Click or drag any image here'}
                 </div>
                 <div className="text-[11px] text-slate-500 mt-0.5">
-                  {file ? `${(file.size / 1024).toFixed(0)} KB selected` : 'Auto-converted to lightweight WebP'}
+                  {file
+                    ? `${(file.size / 1024).toFixed(0)} KB selected`
+                    : 'Supports JPG, PNG, WebP, AVIF, GIF, BMP, TIFF, SVG, HEIC'}
                 </div>
               </div>
             </div>
@@ -268,13 +289,13 @@ export default function AdminMediaPage() {
               />
             </div>
 
-            <div className="lg:col-span-3 flex items-end h-full">
+            <div className="lg:col-span-3 lg:pt-[22px]">
               <button
                 type="submit"
                 disabled={uploading || !file}
                 className="w-full py-2.5 px-4 bg-[#008F5A] hover:bg-[#006B45] text-white text-xs font-bold rounded-xl shadow-xs transition disabled:opacity-50 btn-press"
               >
-                {uploading ? 'Optimizing & Saving...' : 'Upload & Optimize'}
+                {uploading ? 'Optimizing & Saving...' : 'Upload & Compress'}
               </button>
             </div>
           </form>
@@ -311,54 +332,58 @@ export default function AdminMediaPage() {
             <div className="py-12 text-center text-xs text-slate-400 animate-pulse">Loading media library...</div>
           ) : images.length > 0 ? (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-              {images.map((img) => (
-                <div
-                  key={img.id}
-                  className="group bg-slate-50/70 rounded-2xl border border-slate-200/90 overflow-hidden flex flex-col justify-between hover:shadow-md transition"
-                >
+              {images.map((img) => {
+                const sizeLabel =
+                  Number(img.fileSize) > 0 ? `${(Number(img.fileSize) / 1024).toFixed(0)} KB` : 'External WebP';
+                return (
                   <div
-                    onClick={() => setLightboxImg(img)}
-                    className="aspect-video bg-slate-200 relative overflow-hidden cursor-pointer"
+                    key={img.id}
+                    className="group bg-slate-50/70 rounded-2xl border border-slate-200/90 overflow-hidden flex flex-col justify-between hover:shadow-md transition"
                   >
-                    <img
-                      src={img.url}
-                      alt={img.alt || 'Asset'}
-                      className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                    />
-                    <span className="absolute top-2 right-2 p-1 rounded-lg bg-slate-900/65 text-white opacity-0 group-hover:opacity-100 transition">
-                      <Maximize2 size={12} />
-                    </span>
-                  </div>
-                  <div className="p-3 space-y-2">
-                    <div className="text-xs font-bold text-slate-900 truncate" title={img.alt || img.filename}>
-                      {img.alt || img.filename}
+                    <div
+                      onClick={() => setLightboxImg(img)}
+                      className="aspect-video bg-slate-200 relative overflow-hidden cursor-pointer"
+                    >
+                      <img
+                        src={img.url}
+                        alt={img.alt || 'Asset'}
+                        className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                      />
+                      <span className="absolute top-2 right-2 p-1 rounded-lg bg-slate-900/65 text-white opacity-0 group-hover:opacity-100 transition">
+                        <Maximize2 size={12} />
+                      </span>
                     </div>
-                    <div className="text-[10px] text-slate-500 flex items-center justify-between font-mono">
-                      <span>{img.width ? `${img.width}×${img.height}` : 'WebP'}</span>
-                      <span>{(img.fileSize / 1024).toFixed(0)} KB</span>
-                    </div>
+                    <div className="p-3 space-y-2">
+                      <div className="text-xs font-bold text-slate-900 truncate" title={img.alt || img.filename}>
+                        {img.alt || img.filename}
+                      </div>
+                      <div className="text-[10px] text-slate-500 flex items-center justify-between font-mono">
+                        <span>{img.width ? `${img.width}x${img.height}` : 'WebP'}</span>
+                        <span>{sizeLabel}</span>
+                      </div>
 
-                    <div className="flex items-center justify-between pt-2 border-t border-slate-200/80">
-                      <button
-                        type="button"
-                        onClick={() => copyUrl(img.url, img.id)}
-                        className="text-[11px] font-bold text-[#1877F2] hover:underline flex items-center space-x-1"
-                      >
-                        {copiedId === img.id ? <Check size={12} className="text-[#008F5A]" /> : <Copy size={12} />}
-                        <span>{copiedId === img.id ? 'Copied!' : 'Copy Link'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeleteTarget(img)}
-                        className="text-slate-400 hover:text-rose-600 p-1 rounded-lg hover:bg-rose-50 transition"
-                        title="Delete Photo"
-                      >
-                        <Trash2 size={13} />
-                      </button>
+                      <div className="flex items-center justify-between pt-2 border-t border-slate-200/80">
+                        <button
+                          type="button"
+                          onClick={() => copyUrl(img.url, img.id)}
+                          className="text-[11px] font-bold text-[#1877F2] hover:underline flex items-center space-x-1"
+                        >
+                          {copiedId === img.id ? <Check size={12} className="text-[#008F5A]" /> : <Copy size={12} />}
+                          <span>{copiedId === img.id ? 'Copied!' : 'Copy Link'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(img)}
+                          className="text-slate-400 hover:text-rose-600 p-1 rounded-lg hover:bg-rose-50 transition"
+                          title="Delete Photo"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <div className="py-12 text-center text-xs text-slate-400">
@@ -367,16 +392,10 @@ export default function AdminMediaPage() {
           )}
         </div>
 
-        {/* Lightbox Preview Modal */}
-        {lightboxImg && (
-          <div
-            onClick={() => setLightboxImg(null)}
-            className="fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4"
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="bg-white rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl border border-slate-200 animate-fade-in-up"
-            >
+        {/* Lightbox Preview Modal (Portal Centered) */}
+        <AdminModal open={!!lightboxImg} onClose={() => setLightboxImg(null)} maxWidthClass="max-w-2xl">
+          {lightboxImg && (
+            <div className="bg-white rounded-2xl w-full overflow-hidden shadow-2xl border border-slate-200 animate-fade-in-up">
               <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
                 <div className="font-bold text-sm text-slate-900 truncate pr-4">
                   {lightboxImg.alt || lightboxImg.filename}
@@ -394,8 +413,10 @@ export default function AdminMediaPage() {
               </div>
               <div className="p-4 bg-slate-50 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div className="font-mono text-slate-500">
-                  {lightboxImg.width ? `${lightboxImg.width}×${lightboxImg.height}px` : 'WebP'} •{' '}
-                  {(lightboxImg.fileSize / 1024).toFixed(0)} KB
+                  {lightboxImg.width ? `${lightboxImg.width}x${lightboxImg.height}px` : 'WebP'} •{' '}
+                  {Number(lightboxImg.fileSize) > 0
+                    ? `${(Number(lightboxImg.fileSize) / 1024).toFixed(0)} KB`
+                    : 'External WebP'}
                 </div>
                 <div className="flex items-center space-x-2">
                   <button
@@ -409,19 +430,18 @@ export default function AdminMediaPage() {
                 </div>
               </div>
             </div>
-          </div>
-        )}
+          )}
+        </AdminModal>
 
-        {/* Delete Confirmation Modal */}
-        {deleteTarget && (
-          <div
-            onClick={() => !deleting && setDeleteTarget(null)}
-            className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-2xs flex items-center justify-center p-4"
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4 animate-fade-in-up"
-            >
+        {/* Delete Confirmation Modal (Portal Centered) */}
+        <AdminModal
+          open={!!deleteTarget}
+          onClose={() => !deleting && setDeleteTarget(null)}
+          closeDisabled={deleting}
+          maxWidthClass="max-w-md"
+        >
+          {deleteTarget && (
+            <div className="bg-white rounded-2xl w-full p-6 shadow-2xl border border-slate-200 space-y-4 animate-fade-in-up">
               <div className="flex items-start space-x-3">
                 <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center flex-shrink-0">
                   <AlertTriangle size={20} />
@@ -452,8 +472,8 @@ export default function AdminMediaPage() {
                 </button>
               </div>
             </div>
-          </div>
-        )}
+          )}
+        </AdminModal>
       </div>
     </AdminLayout>
   );

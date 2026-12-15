@@ -34,6 +34,8 @@ import {
   Undo,
   Redo,
   Check,
+  Trash2,
+  RotateCcw,
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -114,8 +116,15 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
 
   // Editor State
   const editorRef = useRef<HTMLDivElement | null>(null);
+  const editorSurfaceWrapperRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const editorImageInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Selected Image Resize & Alignment State
+  const [selectedImgEl, setSelectedImgEl] = useState<HTMLImageElement | null>(null);
+  const [imgWidthVal, setImgWidthVal] = useState<string>('100%');
+  const [imgAlign, setImgAlign] = useState<'left' | 'center' | 'right'>('center');
+  const [imgBoxRect, setImgBoxRect] = useState<{ top: number; left: number; width: number; height: number } | null>(null);
 
   const [heading, setHeading] = useState('Normal Text');
   const [fontFamily, setFontFamily] = useState('System Sans');
@@ -136,6 +145,7 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
   const [categories, setCategories] = useState<any[]>([]);
   const [analysis, setAnalysis] = useState<any>(null);
   const [analyzing, setAnalyzing] = useState(false);
+  const [seoGeneratedMsg, setSeoGeneratedMsg] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -172,6 +182,100 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
     const characters = plain.length;
     const readTime = Math.max(1, Math.ceil(words / 200));
     setStats({ words, characters, readTime });
+  };
+
+  const handleAutoGenerateSeo = () => {
+    const plainBody = content
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const cleanTitle = title.replace(/\s+/g, ' ').trim();
+    const cleanSummary = shortDescription.replace(/\s+/g, ' ').trim();
+    const selectedCategoryName =
+      categories.find((c) => c.id === categoryId)?.name?.trim() || 'Real Estate';
+
+    const geoTerms = [districtName, stateName, countryCode === 'IN' ? 'India' : countryCode]
+      .map((x) => (x || '').trim())
+      .filter(Boolean);
+
+    const stopWords = new Set([
+      'the', 'and', 'for', 'that', 'with', 'this', 'from', 'into', 'over', 'after',
+      'amid', 'more', 'have', 'been', 'will', 'are', 'was', 'were', 'its', 'their',
+      'about', 'across', 'under', 'than', 'also', 'such', 'which', 'when', 'where',
+      'while', 'most', 'some', 'many', 'near', 'only', 'very', 'just', 'like', 'news',
+      'story', 'report', 'update', 'says', 'said', 'could', 'would', 'should',
+    ]);
+
+    const wordFreq = new Map<string, number>();
+    const sourceCorpus = `${cleanTitle} ${cleanTitle} ${cleanSummary} ${plainBody}`;
+    for (const raw of sourceCorpus.toLowerCase().split(/[^a-z0-9]+/)) {
+      if (raw.length < 4 || stopWords.has(raw) || /^\d+$/.test(raw)) continue;
+      wordFreq.set(raw, (wordFreq.get(raw) || 0) + 1);
+    }
+
+    const topWords = Array.from(wordFreq.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 8)
+      .map(([w]) => w);
+
+    const primaryGeo = geoTerms[0] || 'India';
+    const keywordCandidates = Array.from(
+      new Set(
+        [
+          `${primaryGeo} real estate`,
+          `${selectedCategoryName.toLowerCase()} news`,
+          ...geoTerms.map((g) => `${g} property market`),
+          ...topWords,
+          'Nesture Journal',
+          'infrastructure development',
+        ].filter(Boolean)
+      )
+    );
+
+    const generatedSeoKeywords = keywordCandidates.slice(0, 10).join(', ');
+    const generatedTags = Array.from(
+      new Set([selectedCategoryName, ...geoTerms, ...topWords.slice(0, 4)])
+    )
+      .slice(0, 7)
+      .join(', ');
+
+    const trimAtWord = (text: string, maxLen: number): string => {
+      const t = text.trim();
+      if (t.length <= maxLen) return t;
+      const sliced = t.slice(0, maxLen - 1);
+      const lastSpace = sliced.lastIndexOf(' ');
+      return `${(lastSpace > 20 ? sliced.slice(0, lastSpace) : sliced).trim()}…`;
+    };
+
+    let generatedMetaTitle = cleanTitle || `${selectedCategoryName} News in ${primaryGeo}`;
+    if (generatedMetaTitle.length <= 42) {
+      generatedMetaTitle = `${generatedMetaTitle} | Nesture Journal`;
+    } else {
+      generatedMetaTitle = trimAtWord(generatedMetaTitle, 60);
+    }
+
+    const descSource =
+      cleanSummary ||
+      plainBody ||
+      `${cleanTitle}. Read the latest ${selectedCategoryName.toLowerCase()} and property market update from ${geoTerms.join(', ') || 'India'} on Nesture Journal.`;
+    const generatedMetaDesc = trimAtWord(descSource, 160);
+    const generatedOgTitle = trimAtWord(cleanTitle || generatedMetaTitle, 70);
+    const generatedOgDesc = trimAtWord(descSource, 200);
+
+    setSeoKeywords(generatedSeoKeywords);
+    setTagsString(generatedTags);
+    setMetaTitle(generatedMetaTitle);
+    setMetaDescription(generatedMetaDesc);
+    setMetaKeywords(keywordCandidates.slice(0, 8).join(', '));
+    setRobotsMeta('Index, Follow');
+    setOgTitle(generatedOgTitle);
+    setOgDescription(generatedOgDesc);
+    if (featuredImage.trim()) {
+      setOgImage(featuredImage.trim());
+    }
+    setSeoGeneratedMsg('Best SEO keywords, tags, meta & Open Graph fields generated from your story!');
+    setTimeout(() => setSeoGeneratedMsg(''), 5000);
   };
 
   // Sync editor innerHTML to state
@@ -236,6 +340,95 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
     }
   };
 
+  const syncSelectedImgState = (img: HTMLImageElement | null) => {
+    if (!img || !editorRef.current?.contains(img)) {
+      setSelectedImgEl(null);
+      setImgBoxRect(null);
+      return;
+    }
+    setSelectedImgEl(img);
+    const w = img.style.width || '100%';
+    setImgWidthVal(w);
+    const ml = img.style.marginLeft;
+    const mr = img.style.marginRight;
+    if (ml === 'auto' && mr === '0px') {
+      setImgAlign('right');
+    } else if (ml === 'auto' && mr === 'auto') {
+      setImgAlign('center');
+    } else if (ml === '0px' && mr === 'auto') {
+      setImgAlign('left');
+    } else {
+      setImgAlign('center');
+    }
+    const wrapperRect = editorSurfaceWrapperRef.current?.getBoundingClientRect();
+    const imgRect = img.getBoundingClientRect();
+    if (wrapperRect) {
+      setImgBoxRect({
+        top: imgRect.top - wrapperRect.top,
+        left: imgRect.left - wrapperRect.left,
+        width: imgRect.width,
+        height: imgRect.height,
+      });
+    }
+  };
+
+  const applyImageStyle = (widthCss: string, align: 'left' | 'center' | 'right') => {
+    if (!selectedImgEl) return;
+    selectedImgEl.style.width = widthCss;
+    selectedImgEl.style.maxWidth = '100%';
+    selectedImgEl.style.height = 'auto';
+    selectedImgEl.style.display = 'block';
+    if (align === 'center') {
+      selectedImgEl.style.marginLeft = 'auto';
+      selectedImgEl.style.marginRight = 'auto';
+    } else if (align === 'right') {
+      selectedImgEl.style.marginLeft = 'auto';
+      selectedImgEl.style.marginRight = '0';
+    } else {
+      selectedImgEl.style.marginLeft = '0';
+      selectedImgEl.style.marginRight = 'auto';
+    }
+    setImgWidthVal(widthCss);
+    setImgAlign(align);
+    handleEditorInput();
+    requestAnimationFrame(() => syncSelectedImgState(selectedImgEl));
+  };
+
+  const handleResetSelectedImage = () => {
+    applyImageStyle('auto', 'center');
+  };
+
+  const handleDeleteSelectedImage = () => {
+    if (!selectedImgEl) return;
+    const figure = selectedImgEl.closest('figure');
+    if (figure) {
+      figure.remove();
+    } else {
+      selectedImgEl.remove();
+    }
+    setSelectedImgEl(null);
+    setImgBoxRect(null);
+    handleEditorInput();
+  };
+
+  const handleImageCornerResizeStart = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!selectedImgEl) return;
+    const startX = e.clientX;
+    const startWidth = selectedImgEl.getBoundingClientRect().width;
+    const onMove = (ev: MouseEvent) => {
+      const nextPx = Math.max(80, Math.round(startWidth + (ev.clientX - startX)));
+      applyImageStyle(`${nextPx}px`, imgAlign);
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
+
   // Upload and insert image into document body
   const handleEditorImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -244,11 +437,19 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
-        const imgHtml = `<figure class="my-5 text-center"><img src="${reader.result}" alt="Article Illustration" class="rounded-2xl max-w-full h-auto mx-auto shadow-md border border-slate-200" /><figcaption class="text-xs text-slate-500 mt-2 font-medium">Article Illustration</figcaption></figure><p><br></p>`;
+        const imgHtml = `<figure class="my-5 text-center"><img data-nj-just-inserted="1" src="${reader.result}" alt="Article Illustration" style="width: 100%; max-width: 100%; height: auto; display: block; margin-left: auto; margin-right: auto;" class="rounded-2xl shadow-md border border-slate-200" /><figcaption class="text-xs text-slate-500 mt-2 font-medium">Article Illustration</figcaption></figure><p><br></p>`;
         execCmd('insertHTML', imgHtml);
+        requestAnimationFrame(() => {
+          const inserted = editorRef.current?.querySelector('img[data-nj-just-inserted="1"]') as HTMLImageElement | null;
+          if (inserted) {
+            inserted.removeAttribute('data-nj-just-inserted');
+            syncSelectedImgState(inserted);
+          }
+        });
       }
     };
     reader.readAsDataURL(file);
+    e.target.value = '';
   };
 
   // Upload Featured Image for article card
@@ -370,10 +571,10 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
           </Link>
           <div>
             <h1 className="font-serif font-extrabold text-2xl md:text-3xl text-[#1C1E21] tracking-tight">
-              {isEditing ? 'Edit Article' : 'Add New Article'}
+              {isEditing ? 'Edit Article' : 'Create New Article'}
             </h1>
             <p className="text-xs text-slate-500 mt-0.5">
-              Draft, categorize, and publish real estate intelligence with MS Word style visual rich formatting.
+              Write your story, resize &amp; align images, set category &amp; location, and publish live.
             </p>
           </div>
         </div>
@@ -421,6 +622,19 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
 
       {/* Main Form Fields */}
       <div className="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200/90 shadow-xs space-y-6">
+        {/* STEP 1: HEADLINE & SUMMARY */}
+        <div className="pb-2 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-bold text-[#1C1E21]">1. Headline &amp; Summary</h2>
+            <p className="text-xs text-slate-500">
+              Enter the article headline, category, and short summary.
+            </p>
+          </div>
+          <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
+            Step 1 of 4
+          </span>
+        </div>
+
         {/* ROW 1: Title | Category Name */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div>
@@ -459,6 +673,19 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
               ))}
             </select>
           </div>
+        </div>
+
+        {/* STEP 3: CATEGORY, LOCATION & SOURCE */}
+        <div className="pt-2 pb-2 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-bold text-[#1C1E21]">3. Category, Location &amp; Source</h2>
+            <p className="text-xs text-slate-500">
+              Set the original source, publish date, and geographic location.
+            </p>
+          </div>
+          <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
+            Step 3 of 4
+          </span>
         </div>
 
         {/* ROW 2: Source Name | Publish Date */}
@@ -598,6 +825,19 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
           );
         })()}
 
+        {/* STEP 4: COVER IMAGE, SEO & PUBLISH */}
+        <div className="pt-2 pb-2 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-bold text-[#1C1E21]">4. Cover Image, SEO &amp; Publish</h2>
+            <p className="text-xs text-slate-500">
+              Upload a cover photo, choose publish status, and optimize search metadata.
+            </p>
+          </div>
+          <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
+            Step 4 of 4
+          </span>
+        </div>
+
         {/* ROW 3: Publish Status | Choose Image (with Gallery Upload) */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div>
@@ -709,17 +949,15 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
         </div>
 
         {/* =========================================================================
-           ROW 6: TRUE MS WORD STYLE VISUAL WYSIWYG DOCUMENT EDITOR
+           STEP 2: STORY CONTENT & IMAGES
            ========================================================================= */}
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center space-x-2">
-              <label className="block text-xs font-bold text-[#1C1E21]">
-                Body (H2/H3/H4 only) • MS Word Style Visual Editor
-              </label>
-              <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 font-mono">
-                WYSIWYG LIVE
-              </span>
+        <div className="space-y-3 pt-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+            <div>
+              <h2 className="text-base font-bold text-[#1C1E21]">2. Story Content &amp; Images</h2>
+              <p className="text-xs text-slate-500">
+                Write your story, upload images from your device, and click any image to resize or align it.
+              </p>
             </div>
 
             <div className="flex items-center space-x-3 text-xs">
@@ -734,18 +972,22 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
                       : 'text-slate-500 hover:text-slate-900'
                   }`}
                 >
-                  📝 Word View
+                  Visual Editor
                 </button>
                 <button
                   type="button"
-                  onClick={() => setViewMode('code')}
+                  onClick={() => {
+                    setSelectedImgEl(null);
+                    setImgBoxRect(null);
+                    setViewMode('code');
+                  }}
                   className={`px-2.5 py-1 text-xs font-bold rounded-md transition ${
                     viewMode === 'code'
                       ? 'bg-white text-[#1877F2] shadow-2xs'
                       : 'text-slate-500 hover:text-slate-900'
                   }`}
                 >
-                  &lt;/&gt; Code View
+                  HTML Source
                 </button>
               </div>
 
@@ -1069,17 +1311,166 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
               </button>
             </div>
 
-            {/* Editable Content Surface (MS Word Clean Paper Sheet) */}
-            {viewMode === 'visual' ? (
+            {/* Floating Image Size & Alignment Toolbar (shown when an <img> is selected or just uploaded) */}
+            {selectedImgEl && viewMode === 'visual' && (
               <div
-                ref={editorRef}
-                contentEditable={true}
-                onInput={handleEditorInput}
-                onBlur={handleEditorInput}
-                className="min-h-[440px] p-6 sm:p-10 bg-white text-base leading-relaxed text-[#1C1E21] focus:outline-none focus:ring-0 prose prose-slate max-w-none"
-                style={{ minHeight: '440px' }}
-                data-placeholder="Start typing your story here just like in Microsoft Word..."
-              />
+                data-testid="editor-image-toolbar"
+                className="px-3 py-2 bg-blue-50/95 border-b border-blue-200 flex flex-wrap items-center gap-2 text-xs"
+              >
+                <span className="text-[11px] font-bold text-[#1877F2] flex items-center gap-1 mr-1">
+                  <ImageIcon size={13} />
+                  <span>Selected Image:</span>
+                </span>
+
+                {/* Width Presets */}
+                <div className="flex items-center gap-1">
+                  {['25%', '50%', '75%', '100%'].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => applyImageStyle(preset, imgAlign)}
+                      className={`px-2 py-1 rounded-md text-[11px] font-bold border transition ${
+                        imgWidthVal === preset
+                          ? 'bg-[#1877F2] text-white border-[#1877F2]'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Width Slider + Custom Input */}
+                <div className="flex items-center gap-1.5 bg-white px-2 py-1 rounded-lg border border-slate-200">
+                  <input
+                    type="range"
+                    min={15}
+                    max={100}
+                    value={
+                      imgWidthVal.endsWith('%')
+                        ? Math.min(100, Math.max(15, parseInt(imgWidthVal, 10) || 100))
+                        : 60
+                    }
+                    onChange={(e) => applyImageStyle(`${e.target.value}%`, imgAlign)}
+                    aria-label="Image Width Slider"
+                    className="w-20 accent-[#1877F2] cursor-pointer"
+                  />
+                  <input
+                    type="text"
+                    value={imgWidthVal}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setImgWidthVal(val);
+                      if (/^\d+(%|px)$/.test(val.trim()) || val.trim() === 'auto') {
+                        applyImageStyle(val.trim(), imgAlign);
+                      }
+                    }}
+                    aria-label="Custom Image Width"
+                    placeholder="50% or 400px"
+                    className="w-16 text-[11px] font-mono px-1.5 py-0.5 bg-slate-50 border border-slate-200 rounded"
+                  />
+                </div>
+
+                {/* Alignment */}
+                <div className="flex items-center gap-1 bg-white p-0.5 rounded-lg border border-slate-200">
+                  <button
+                    type="button"
+                    onClick={() => applyImageStyle(imgWidthVal, 'left')}
+                    className={`px-2 py-0.5 rounded text-[11px] font-bold flex items-center gap-1 ${
+                      imgAlign === 'left' ? 'bg-[#1877F2] text-white' : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                    title="Align Left"
+                  >
+                    <AlignLeft size={12} />
+                    <span>Left</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyImageStyle(imgWidthVal, 'center')}
+                    className={`px-2 py-0.5 rounded text-[11px] font-bold flex items-center gap-1 ${
+                      imgAlign === 'center' ? 'bg-[#1877F2] text-white' : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                    title="Align Center"
+                  >
+                    <AlignCenter size={12} />
+                    <span>Center</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyImageStyle(imgWidthVal, 'right')}
+                    className={`px-2 py-0.5 rounded text-[11px] font-bold flex items-center gap-1 ${
+                      imgAlign === 'right' ? 'bg-[#1877F2] text-white' : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                    title="Align Right"
+                  >
+                    <AlignRight size={12} />
+                    <span>Right</span>
+                  </button>
+                </div>
+
+                {/* Reset & Delete */}
+                <div className="flex items-center gap-1 ml-auto">
+                  <button
+                    type="button"
+                    onClick={handleResetSelectedImage}
+                    className="px-2 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-[11px] font-bold text-slate-700 flex items-center gap-1"
+                    title="Reset to Auto"
+                  >
+                    <RotateCcw size={11} />
+                    <span>Reset to Auto</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDeleteSelectedImage}
+                    className="px-2 py-1 rounded-lg bg-rose-50 border border-rose-200 hover:bg-rose-600 hover:text-white text-[11px] font-bold text-rose-700 flex items-center gap-1 transition"
+                    title="Delete Image"
+                  >
+                    <Trash2 size={11} />
+                    <span>Delete</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Editable Content Surface */}
+            {viewMode === 'visual' ? (
+              <div ref={editorSurfaceWrapperRef} className="relative">
+                <div
+                  ref={editorRef}
+                  contentEditable={true}
+                  onInput={handleEditorInput}
+                  onBlur={handleEditorInput}
+                  onClick={(e) => {
+                    if (e.target instanceof HTMLImageElement) {
+                      syncSelectedImgState(e.target);
+                    } else {
+                      setSelectedImgEl(null);
+                      setImgBoxRect(null);
+                    }
+                  }}
+                  className="min-h-[440px] p-6 sm:p-10 bg-white text-base leading-relaxed text-[#1C1E21] focus:outline-none focus:ring-0 prose prose-slate max-w-none"
+                  style={{ minHeight: '440px' }}
+                  data-placeholder="Start typing your story here..."
+                />
+                {/* Selection Box + Bottom-Right Mouse Corner Drag Handle */}
+                {selectedImgEl && imgBoxRect && (
+                  <div
+                    style={{
+                      top: `${imgBoxRect.top}px`,
+                      left: `${imgBoxRect.left}px`,
+                      width: `${imgBoxRect.width}px`,
+                      height: `${imgBoxRect.height}px`,
+                    }}
+                    className="absolute pointer-events-none border-2 border-[#1877F2] rounded-lg z-10"
+                  >
+                    <div
+                      onMouseDown={handleImageCornerResizeStart}
+                      title="Drag corner to resize image"
+                      className="pointer-events-auto absolute -right-2 -bottom-2 w-4 h-4 bg-[#1877F2] border-2 border-white rounded-sm shadow cursor-nwse-resize"
+                    />
+                  </div>
+                )}
+              </div>
             ) : (
               <textarea
                 rows={18}
@@ -1106,7 +1497,7 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
               </div>
               <div className="flex items-center space-x-2">
                 <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                <span className="font-mono text-slate-600">MS Word Visual Mode (No Code Displayed)</span>
+                <span className="text-slate-600">Visual Editor • Click any image to resize</span>
               </div>
             </div>
           </div>
@@ -1129,6 +1520,35 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
                 Word Count: {analysis.qualityAudit.wordCount} words • Estimated reading time: {analysis.qualityAudit.readingTime} mins • Quality: {analysis.qualityAudit.healthStatus}
               </div>
             )}
+          </div>
+        )}
+
+        {/* SEO & Social Optimization Header + Auto-Generate Button */}
+        <div className="pt-2 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-bold text-[#1C1E21] flex items-center gap-1.5">
+              <Search size={14} className="text-[#1877F2]" />
+              <span>SEO &amp; Social Metadata</span>
+            </h3>
+            <p className="text-[11px] text-slate-500">
+              Optimize keywords, tags, search snippets, and Open Graph previews for this article.
+            </p>
+          </div>
+          <button
+            type="button"
+            data-testid="auto-generate-seo-btn"
+            onClick={handleAutoGenerateSeo}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#1877F2] to-emerald-600 hover:opacity-95 text-white text-xs font-bold shadow-sm transition cursor-pointer"
+          >
+            <Wand2 size={14} />
+            <span>Auto-Generate Best SEO</span>
+          </button>
+        </div>
+
+        {seoGeneratedMsg && (
+          <div className="px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
+            <CheckCircle size={14} className="text-emerald-600 flex-shrink-0" />
+            <span>{seoGeneratedMsg}</span>
           </div>
         )}
 

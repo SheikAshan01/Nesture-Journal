@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import type { Metadata } from 'next';
 import { sanitizeEditorialHtml, sanitizeSafeHrefOrSrc } from '@/lib/security/sanitize';
+import ArticleAdSlot, { ArticleSideAdAside } from '@/components/article/ArticleAdSlot';
 
 interface ArticlePageProps {
   params: { slug: string };
@@ -133,9 +134,25 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
       <Header />
       <RealtyStocksTicker />
 
-      <main className="flex-1 max-w-[1000px] mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
-        {/* Breadcrumb */}
-        <nav className="flex items-center space-x-2 text-xs text-gray-500 mb-6">
+      <main className="relative flex-1 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 w-full overflow-x-clip">
+        {/* Top Leaderboard Ad Slot */}
+        <React.Suspense fallback={null}>
+          <div className="mb-6">
+            <ArticleAdSlot slotKey="top" />
+          </div>
+        </React.Suspense>
+
+        <div className="flex flex-col lg:flex-row justify-center items-start gap-6 lg:gap-8">
+          {/* Left Side Ad Slot (Desktop Sticky, Dynamic Mouse Width) */}
+          <React.Suspense fallback={null}>
+            <ArticleSideAdAside slotKey="left">
+              <ArticleAdSlot slotKey="left" />
+            </ArticleSideAdAside>
+          </React.Suspense>
+
+          <div className="w-full max-w-[960px] mx-auto min-w-0 flex-1">
+            {/* Breadcrumb */}
+            <nav className="flex items-center space-x-2 text-xs text-gray-500 mb-6">
           <Link href="/" className="hover:text-emerald-brand">
             Home
           </Link>
@@ -404,6 +421,23 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
             </div>
           </div>
         )}
+          </div>
+
+          {/* Right Side Ad Slot (Desktop Sticky, Dynamic Mouse Width) */}
+          <React.Suspense fallback={null}>
+            <ArticleSideAdAside slotKey="right">
+              <ArticleAdSlot slotKey="right" />
+            </ArticleSideAdAside>
+          </React.Suspense>
+        </div>
+
+        {/* Mobile & Tablet Side Ads Stack */}
+        <React.Suspense fallback={null}>
+          <div className="lg:hidden grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6">
+            <ArticleAdSlot slotKey="left" />
+            <ArticleAdSlot slotKey="right" />
+          </div>
+        </React.Suspense>
       </main>
 
       <Footer />

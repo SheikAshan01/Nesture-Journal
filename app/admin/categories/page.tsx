@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import AdminLayout from '@/components/admin/AdminLayout';
+import AdminModal from '@/components/admin/AdminModal';
 import {
   Plus,
   Trash2,
@@ -412,16 +413,15 @@ export default function AdminCategoriesPage() {
           </div>
         </div>
 
-        {/* Edit Category Modal */}
-        {editingCat && (
-          <div
-            onClick={() => !savingEdit && setEditingCat(null)}
-            className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-2xs flex items-center justify-center p-4"
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4 animate-fade-in-up"
-            >
+        {/* Edit Category Modal (Portal Centered) */}
+        <AdminModal
+          open={!!editingCat}
+          onClose={() => !savingEdit && setEditingCat(null)}
+          closeDisabled={savingEdit}
+          maxWidthClass="max-w-lg"
+        >
+          {editingCat && (
+            <div className="bg-white rounded-2xl w-full p-6 shadow-2xl border border-slate-200 space-y-4 animate-fade-in-up">
               <div className="flex items-center justify-between border-b border-slate-200 pb-3">
                 <h3 className="font-serif font-bold text-lg text-slate-900">Edit Section: {editingCat.name}</h3>
                 <button onClick={() => setEditingCat(null)} className="text-slate-400 hover:text-slate-700">
@@ -515,19 +515,18 @@ export default function AdminCategoriesPage() {
                 </div>
               </form>
             </div>
-          </div>
-        )}
+          )}
+        </AdminModal>
 
-        {/* Delete Confirmation Modal */}
-        {deleteTarget && (
-          <div
-            onClick={() => !deleting && setDeleteTarget(null)}
-            className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-2xs flex items-center justify-center p-4"
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4 animate-fade-in-up"
-            >
+        {/* Delete Confirmation Modal (Portal Centered) */}
+        <AdminModal
+          open={!!deleteTarget}
+          onClose={() => !deleting && setDeleteTarget(null)}
+          closeDisabled={deleting}
+          maxWidthClass="max-w-md"
+        >
+          {deleteTarget && (
+            <div className="bg-white rounded-2xl w-full p-6 shadow-2xl border border-slate-200 space-y-4 animate-fade-in-up">
               <div className="flex items-start space-x-3">
                 <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center flex-shrink-0">
                   <AlertTriangle size={20} />
@@ -560,8 +559,8 @@ export default function AdminCategoriesPage() {
                 </button>
               </div>
             </div>
-          </div>
-        )}
+          )}
+        </AdminModal>
       </div>
     </AdminLayout>
   );

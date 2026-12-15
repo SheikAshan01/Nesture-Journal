@@ -219,11 +219,17 @@ model ContentSource {
   sourceType   String    @default("NEWS_PORTAL") // NEWS_PORTAL, RSS, MANUAL, EDITORIAL
   category     String?   // e.g. "Residential", "Commercial", "Policy & Finance"
   description  String?
+  countryName  String?
+  stateName    String?
+  districtName String?
   articleCount Int       @default(0)
   lastSyncAt   DateTime?
   isEnabled    Boolean   @default(true)
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
+
+  @@index([countryName])
+  @@index([stateName])
 }
 
 model NavbarItem {

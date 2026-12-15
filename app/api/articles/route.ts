@@ -31,11 +31,15 @@ export async function GET(req: NextRequest) {
     const countryParam = searchParams.get('country');
     const stateParam = searchParams.get('state');
     const districtParam = searchParams.get('district');
+    const sourceParam = searchParams.get('source');
 
     const where: any = { isDeleted: false };
 
     if (categorySlug) {
       where.category = { slug: categorySlug };
+    }
+    if (sourceParam && sourceParam.trim()) {
+      where.sourceName = { contains: sourceParam.trim(), mode: 'insensitive' };
     }
     if (countryParam) {
       where.countryCode = countryParam.trim().toUpperCase();

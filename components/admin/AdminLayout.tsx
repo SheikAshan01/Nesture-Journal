@@ -31,6 +31,7 @@ import {
   CheckCircle2,
   FileEdit,
   MapPin,
+  Eye,
 } from 'lucide-react';
 
 interface AdminLayoutProps {
@@ -59,12 +60,12 @@ const ADMIN_MODULES: AdminModuleItem[] = [
     keywords: ['home', 'overview', 'stats', 'operations', 'command'],
   },
   {
-    label: 'Analytics & Reach',
-    description: 'Reader pageviews, top stories & search trends',
+    label: 'Site Analytics',
+    description: 'Real-time visitors, pageviews, traffic channels & devices',
     href: '/admin/analytics',
     icon: BarChart2,
     group: 'editorial',
-    keywords: ['analytics', 'views', 'traffic', 'stats', 'charts'],
+    keywords: ['analytics', 'views', 'traffic', 'stats', 'charts', 'realtime'],
   },
   {
     label: 'Published Stories',
@@ -145,13 +146,13 @@ const ADMIN_MODULES: AdminModuleItem[] = [
   // Group 3: Design & System
   {
     label: 'Visual Studio',
-    description: 'Live theme colors, fonts & homepage layout customizer',
+    description: 'Figma-style live theme, blocks & full website customizer',
     href: '/admin/customize',
     icon: Palette,
     group: 'system',
     badge: 'LIVE',
     target: '_blank',
-    keywords: ['theme', 'color', 'fonts', 'banner', 'resize', 'layout', 'studio'],
+    keywords: ['theme', 'color', 'fonts', 'banner', 'resize', 'layout', 'studio', 'figma'],
   },
   {
     label: 'Navigation Menu',
@@ -179,7 +180,7 @@ const GROUP_LABELS: Record<'editorial' | 'growth' | 'system', string> = {
 
 const BREADCRUMB_MAP: Record<string, string> = {
   '/admin': 'Dashboard',
-  '/admin/analytics': 'Analytics & Reach',
+  '/admin/analytics': 'Site Analytics',
   '/admin/articles': 'Articles Workspace',
   '/admin/articles/new': 'Write New Story',
   '/admin/articles/deleted': 'Trash & Deleted',
@@ -690,7 +691,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       </aside>
 
       {/* Main Content Area */}
-      <main className="flex-1 flex flex-col min-w-0 md:h-screen md:overflow-y-auto bg-[#F0F2F5] transition-all duration-200 ease-in-out">
+      <main className="flex-1 flex flex-col min-w-0 md:h-screen md:overflow-y-auto bg-[#F0F2F5]">
         {/* Clean Top Header Bar */}
         <header className="hidden md:flex bg-white border-b border-[#E4E6EB] px-6 lg:px-8 py-3 items-center justify-between sticky top-0 z-20 shadow-2xs">
           {/* Breadcrumb Context */}

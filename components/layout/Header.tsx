@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useTheme } from '@/components/common/ThemeProvider';
 import {
   Search,
   ChevronDown,
@@ -106,6 +107,9 @@ const NAV_CATEGORIES: CategoryItem[] = [
 
 export default function Header() {
   const router = useRouter();
+  const { theme } = useTheme();
+  const hiddenPages = theme.hiddenPages || [];
+  const isPageVisible = (p: string) => !hiddenPages.includes(p);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -155,6 +159,8 @@ export default function Header() {
 
   return (
     <header
+      data-nj-section="site-header"
+      data-nj-section-label="Site Header"
       style={{
         backgroundColor: 'var(--primary-navy, #071B2B)',
         borderColor: 'var(--navy-border, #183B54)',
@@ -187,18 +193,24 @@ export default function Header() {
           </div>
 
           <div className="flex items-center space-x-4 flex-shrink-0">
-            <Link href="/market-intelligence" className="text-gray-200 hover:text-white transition inline-flex items-center gap-1">
-              <BarChart2 size={10} style={{ color: 'var(--emerald-brand, #008F5A)' }} />
-              <span>Market Intelligence</span>
-            </Link>
-            <Link href="/realty-stocks" className="text-gray-200 hover:text-white transition inline-flex items-center gap-1">
-              <TrendingUp size={10} style={{ color: 'var(--emerald-brand, #008F5A)' }} />
-              <span>Realty Stocks</span>
-            </Link>
-            <Link href="/trending" className="text-gray-200 hover:text-white transition inline-flex items-center gap-1">
-              <Flame size={10} className="text-amber-400" />
-              <span>Trending</span>
-            </Link>
+            {isPageVisible('/market-intelligence') && (
+              <Link href="/market-intelligence" className="text-gray-200 hover:text-white transition inline-flex items-center gap-1">
+                <BarChart2 size={10} style={{ color: 'var(--emerald-brand, #008F5A)' }} />
+                <span>Market Intelligence</span>
+              </Link>
+            )}
+            {isPageVisible('/realty-stocks') && (
+              <Link href="/realty-stocks" className="text-gray-200 hover:text-white transition inline-flex items-center gap-1">
+                <TrendingUp size={10} style={{ color: 'var(--emerald-brand, #008F5A)' }} />
+                <span>Realty Stocks</span>
+              </Link>
+            )}
+            {isPageVisible('/trending') && (
+              <Link href="/trending" className="text-gray-200 hover:text-white transition inline-flex items-center gap-1">
+                <Flame size={10} className="text-amber-400" />
+                <span>Trending</span>
+              </Link>
+            )}
           </div>
         </div>
       </div>
@@ -232,6 +244,7 @@ export default function Header() {
           </Link>
 
           {/* Desktop Navigation */}
+          {isPageVisible('/category/residential') && (
           <nav className="hidden xl:flex items-center space-x-1 lg:space-x-2" aria-label="Main Categories">
             {NAV_CATEGORIES.map((cat) => (
               <div
@@ -292,27 +305,31 @@ export default function Header() {
               </div>
             ))}
           </nav>
+          )}
 
           {/* Right Header: Regions Shortcut, Search & Mobile Menu Button */}
           <div className="flex items-center space-x-1.5 sm:space-x-3 flex-shrink-0">
-            <Link
-              href="/articles"
-              style={{
-                backgroundColor: 'var(--secondary-navy, #102B3D)',
-                borderColor: 'var(--navy-border, #183B54)',
-              }}
-              className="hidden sm:inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg hover:bg-emerald-brand text-xs font-semibold text-white transition border shadow-xs"
-              title="Browse by Country, State & District"
-            >
-              <Globe size={13} className="text-emerald-300" />
-              <span>Locations</span>
-            </Link>
+            {isPageVisible('/articles') && (
+              <Link
+                href="/articles"
+                style={{
+                  backgroundColor: 'var(--secondary-navy, #102B3D)',
+                  borderColor: 'var(--navy-border, #183B54)',
+                }}
+                className="hidden sm:inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg hover:bg-emerald-brand text-xs font-semibold text-white transition border shadow-xs"
+                title="Browse by Country, State & District"
+              >
+                <Globe size={13} className="text-emerald-300" />
+                <span>Locations</span>
+              </Link>
+            )}
             <div
               style={{ backgroundColor: 'var(--navy-border, #183B54)' }}
               className="hidden xl:block h-6 w-px"
             />
 
             {/* Search Trigger */}
+            {isPageVisible('/search') && (
             <div className="relative" ref={searchContainerRef}>
               <button
                 type="button"
@@ -357,6 +374,7 @@ export default function Header() {
                 </div>
               )}
             </div>
+            )}
 
             {/* Mobile Menu Toggle Button */}
             <button
@@ -381,6 +399,7 @@ export default function Header() {
           }}
           className="xl:hidden bg-navy-950 border-b px-4 pt-3 pb-6 space-y-4 max-h-[85vh] overflow-y-auto"
         >
+          {isPageVisible('/search') && (
           <form onSubmit={handleSearchSubmit} className="flex items-center space-x-2 pb-3 border-b border-white/10">
             <input
               type="text"
@@ -400,7 +419,9 @@ export default function Header() {
               Search
             </button>
           </form>
+          )}
 
+          {isPageVisible('/category/residential') && (
           <div>
             <div className="text-[10px] font-semibold text-gray-300 uppercase tracking-wider mb-2">
               Editorial Sections
@@ -419,20 +440,29 @@ export default function Header() {
               ))}
             </div>
           </div>
+          )}
 
           <div className="pt-3 border-t border-white/10 flex flex-wrap gap-x-4 gap-y-2 text-xs text-gray-300 font-medium">
-            <Link href="/market-intelligence" onClick={() => setMobileMenuOpen(false)} className="hover:text-white">
-              Market Intelligence
-            </Link>
-            <Link href="/realty-stocks" onClick={() => setMobileMenuOpen(false)} className="hover:text-white">
-              Realty Stocks
-            </Link>
-            <Link href="/trending" onClick={() => setMobileMenuOpen(false)} className="hover:text-white">
-              Trending
-            </Link>
-            <Link href="/articles" onClick={() => setMobileMenuOpen(false)} className="hover:text-white">
-              Locations (States &amp; Overseas)
-            </Link>
+            {isPageVisible('/market-intelligence') && (
+              <Link href="/market-intelligence" onClick={() => setMobileMenuOpen(false)} className="hover:text-white">
+                Market Intelligence
+              </Link>
+            )}
+            {isPageVisible('/realty-stocks') && (
+              <Link href="/realty-stocks" onClick={() => setMobileMenuOpen(false)} className="hover:text-white">
+                Realty Stocks
+              </Link>
+            )}
+            {isPageVisible('/trending') && (
+              <Link href="/trending" onClick={() => setMobileMenuOpen(false)} className="hover:text-white">
+                Trending
+              </Link>
+            )}
+            {isPageVisible('/articles') && (
+              <Link href="/articles" onClick={() => setMobileMenuOpen(false)} className="hover:text-white">
+                Locations (States &amp; Overseas)
+              </Link>
+            )}
             <Link href="/admin/login" onClick={() => setMobileMenuOpen(false)} className="text-emerald-brand hover:underline">
               Staff Portal
             </Link>
