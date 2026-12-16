@@ -354,7 +354,7 @@ export default function HeroSection() {
                 className="w-full h-full object-cover object-center animate-fade-in transition-transform duration-700 group-hover:scale-105"
               />
               {/* Editorial contrast overlay: keep image vivid on left/top while preserving text readability on right/bottom */}
-              <div className="absolute inset-0 bg-gradient-to-t from-navy-950/90 via-navy-950/45 to-transparent md:bg-gradient-to-r md:from-transparent md:via-navy-950/40 md:to-navy-950/88" />
+              <div className="absolute inset-0 bg-gradient-to-t from-navy-950/90 via-navy-950/45 to-transparent md:bg-gradient-to-r md:from-transparent md:via-navy-950/50 md:to-navy-950/90" />
             </div>
 
             {/* Top Floating Highlight Badge & Verified Source */}
