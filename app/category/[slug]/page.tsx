@@ -33,8 +33,9 @@ export async function generateMetadata({ params, searchParams }: CategoryPagePro
   const siteUrl = getSiteUrl();
   const locParts = [searchParams?.district, searchParams?.state, searchParams?.country].filter(Boolean);
   const locSuffix = locParts.length > 0 ? ` — ${locParts.join(', ')}` : '';
-  const title =
-    (category.seoTitle || `${category.name} Real Estate News & Market Trends`) + `${locSuffix} | Nesture Journal`;
+  const baseTitle = (category.seoTitle || `${category.name} Real Estate News & Market Trends`).trim();
+  const withLoc = locSuffix ? `${baseTitle.replace(/\s*\|\s*Nesture Journal$/i, '')}${locSuffix}` : baseTitle;
+  const title = /nesture journal$/i.test(withLoc) ? withLoc : `${withLoc} | Nesture Journal`;
   const description =
     category.seoDescription ||
     category.description ||
