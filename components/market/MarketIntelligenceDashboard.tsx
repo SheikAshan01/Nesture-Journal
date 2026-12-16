@@ -5,12 +5,7 @@ import Link from 'next/link';
 import LiveRealtyChart from '@/components/market/LiveRealtyChart';
 import type { LiveMarketOverview, MarketRange } from '@/lib/market/live-market';
 import {
-  Activity,
   ArrowRight,
-  BarChart2,
-  Building,
-  Cpu,
-  Globe,
   RefreshCw,
   TrendingDown,
   TrendingUp,
@@ -76,36 +71,6 @@ export default function MarketIntelligenceDashboard({ initialData }: MarketIntel
           <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
           <span>{loading ? 'Refreshing...' : 'Refresh Live'}</span>
         </button>
-      </div>
-
-      {/* Top 3 Real-Time KPI Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-        {data.kpis.map((kpi, i) => {
-          const Icon = i === 0 ? Building : i === 1 ? BarChart2 : Globe;
-          return (
-            <div
-              key={kpi.key}
-              className="bg-white p-5 sm:p-6 rounded-2xl border border-editorialBorder shadow-sm flex items-center justify-between gap-3"
-            >
-              <div className="min-w-0">
-                <div className="text-[11px] font-semibold text-editorialText-secondary uppercase tracking-wider truncate">
-                  {kpi.label}
-                </div>
-                <div
-                  className={`text-2xl sm:text-3xl font-bold font-serif mt-1 truncate ${
-                    kpi.isPositive ? 'text-emerald-brand' : 'text-red-600'
-                  }`}
-                >
-                  {kpi.value}
-                </div>
-                <div className="text-xs text-gray-500 mt-1 truncate">{kpi.sublabel}</div>
-              </div>
-              <div className="p-3 bg-emerald-50 text-emerald-brand rounded-xl flex-shrink-0">
-                <Icon size={24} />
-              </div>
-            </div>
-          );
-        })}
       </div>
 
       {/* Live Interactive Index Chart */}
@@ -200,32 +165,6 @@ export default function MarketIntelligenceDashboard({ initialData }: MarketIntel
             );
           })}
         </div>
-      </div>
-
-      {/* Editorial Coverage & AI Engine Status Banner */}
-      <div className="bg-gradient-to-r from-navy-950 to-navy-900 text-white p-6 sm:p-8 rounded-2xl shadow-lg border border-navy-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-        <div className="space-y-2">
-          <div className="inline-flex items-center space-x-2 text-emerald-light text-xs font-semibold uppercase tracking-wider">
-            <Cpu size={16} />
-            <span>Nesture Live Editorial Engine</span>
-          </div>
-          <h3 className="font-serif font-bold text-xl sm:text-2xl text-white">
-            Pan-India &amp; Global Property Coverage
-          </h3>
-          <p className="text-xs sm:text-sm text-gray-300 max-w-xl leading-relaxed">
-            Currently indexing {data.editorial.statesCovered} Indian States &amp; UTs,{' '}
-            {data.editorial.districtsCovered} districts, and {data.editorial.countriesTotal} countries with{' '}
-            {data.editorial.publishedCount} published reports and {data.editorial.draftCount} editorial drafts.
-          </p>
-        </div>
-        <Link
-          href="/articles"
-          className="px-5 py-2.5 bg-emerald-brand hover:bg-emerald-dark text-white rounded-xl text-sm font-semibold transition flex items-center space-x-2 whitespace-nowrap flex-shrink-0"
-        >
-          <Activity size={16} />
-          <span>Explore All Reports</span>
-          <ArrowRight size={16} />
-        </Link>
       </div>
     </div>
   );

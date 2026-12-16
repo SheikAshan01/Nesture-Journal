@@ -22,12 +22,24 @@ import {
   FolderTree,
   Palette,
   Sliders,
+  Building,
+  Landmark,
+  Map as MapIcon,
+  FileText,
+  ArrowRight,
 } from 'lucide-react';
 
 export default function AdminDashboardPage() {
   const [data, setData] = useState<any>(null);
   const [seo, setSeo] = useState<any>(null);
   const [pendingDrafts, setPendingDrafts] = useState<any[]>([]);
+  const [market, setMarket] = useState<any>(null);
+  const [geoSummary, setGeoSummary] = useState<{
+    indiaStates: number;
+    indiaDistricts: number;
+    overseasCountries: number;
+    liveReports: number;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
 
   const loadDashboard = () => {
@@ -36,10 +48,25 @@ export default function AdminDashboardPage() {
       fetch('/api/analytics', { cache: 'no-store' }).then((r) => r.json()).catch(() => null),
       fetch('/api/seo/audit', { cache: 'no-store' }).then((r) => r.json()).catch(() => null),
       fetch('/api/articles?status=UNPUBLISHED&limit=5', { cache: 'no-store' }).then((r) => r.json()).catch(() => null),
-    ]).then(([analyticsJson, seoJson, draftsJson]) => {
+      fetch('/api/market?range=1mo', { cache: 'no-store' }).then((r) => r.json()).catch(() => null),
+      fetch('/api/geo/hierarchy?scope=published', { cache: 'no-store' }).then((r) => r.json()).catch(() => null),
+    ]).then(([analyticsJson, seoJson, draftsJson, marketJson, geoJson]) => {
       if (analyticsJson) setData(analyticsJson);
       if (seoJson) setSeo(seoJson);
       if (draftsJson?.articles) setPendingDrafts(draftsJson.articles);
+      if (marketJson) setMarket(marketJson);
+      if (geoJson?.summary && Array.isArray(geoJson?.countries)) {
+        const liveReports = geoJson.countries.reduce(
+          (sum: number, c: any) => sum + (Number(c.publishedCount) || 0),
+          0
+        );
+        setGeoSummary({
+          indiaStates: Number(geoJson.summary.indiaStates) || 36,
+          indiaDistricts: Number(geoJson.summary.indiaDistricts) || 802,
+          overseasCountries: Number(geoJson.summary.overseasCountriesWithPublished) || 0,
+          liveReports,
+        });
+      }
       setLoading(false);
     });
   };
@@ -214,6 +241,106 @@ export default function AdminDashboardPage() {
               <ArrowUpRight size={13} className="text-indigo-600 group-hover:translate-x-0.5 transition" />
             </div>
           </Link>
+        </div>
+
+        {/* Market Benchmarks & Pan-India/Global Coverage (Moved from Public Widget) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          {/* 3 Market & Network KPI Cards */}
+          <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-3">
+            {(market?.kpis || [
+              { key: 'k1', label: 'Housing Developers', value: '—', sublabel: 'Live NSE residential index', isPositive: true },
+              { key: 'k2', label: 'Commercial & Infra', value: '—', sublabel: 'Live NSE commercial index', isPositive: true },
+              { key: 'k3', label: 'Coverage Network', value: '—', sublabel: 'Live district coverage', isPositive: true },
+            ]).map((kpi: any, idx: number) => {
+              const Icon = idx === 0 ? Building : idx === 1 ? BarChart2 : Globe;
+              return (
+                <div
+                  key={kpi.key}
+                  data-testid="admin-market-kpi-card"
+                  className="bg-white border border-slate-200/90 p-3.5 rounded-2xl shadow-xs flex items-center space-x-3 min-w-0"
+                >
+                  <div className="p-2.5 bg-emerald-50 text-[#008F5A] rounded-xl flex-shrink-0">
+                    <Icon size={18} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[11px] text-slate-500 font-semibold truncate">{kpi.label}</div>
+                    <div
+                      className={`text-sm sm:text-base font-bold font-mono truncate tabular-nums ${
+                        kpi.isPositive ? 'text-[#008F5A]' : 'text-rose-600'
+                      }`}
+                    >
+                      {kpi.value}
+                    </div>
+                    <div className="text-[11px] text-slate-400 truncate">{kpi.sublabel}</div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Pan-India & Global Coverage Summary Strip */}
+          <div
+            data-testid="admin-coverage-summary-strip"
+            className="lg:col-span-7 bg-[#0B172A] text-white rounded-2xl p-5 sm:p-6 border border-slate-800 shadow-xs flex flex-col justify-between gap-4"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Globe size={16} className="text-emerald-400 shrink-0" />
+                <span className="text-xs font-mono font-bold uppercase tracking-wider text-emerald-400 truncate">
+                  Pan-India &amp; Global Coverage
+                </span>
+              </div>
+              <Link
+                href="/admin/ai-intelligence"
+                className="text-xs font-mono text-slate-300 hover:text-emerald-400 inline-flex items-center gap-1 flex-shrink-0 transition"
+              >
+                <span>Explore Regions</span>
+                <ArrowRight size={12} />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="bg-slate-900/90 border border-slate-800 rounded-xl px-3.5 py-3 min-w-0">
+                <div className="flex items-center gap-1.5 text-[11px] text-slate-400 font-medium truncate">
+                  <Landmark size={12} className="text-emerald-400 shrink-0" />
+                  <span className="truncate">Indian States</span>
+                </div>
+                <div className="text-xl font-mono font-bold text-white tabular-nums mt-1">
+                  {geoSummary ? geoSummary.indiaStates : data?.summary?.statesCount ?? '36'}
+                </div>
+              </div>
+
+              <div className="bg-slate-900/90 border border-slate-800 rounded-xl px-3.5 py-3 min-w-0">
+                <div className="flex items-center gap-1.5 text-[11px] text-slate-400 font-medium truncate">
+                  <MapIcon size={12} className="text-amber-300 shrink-0" />
+                  <span className="truncate">Districts</span>
+                </div>
+                <div className="text-xl font-mono font-bold text-white tabular-nums mt-1">
+                  {geoSummary ? geoSummary.indiaDistricts.toLocaleString('en-IN') : data?.summary?.districtsCovered ?? '802'}
+                </div>
+              </div>
+
+              <div className="bg-slate-900/90 border border-slate-800 rounded-xl px-3.5 py-3 min-w-0">
+                <div className="flex items-center gap-1.5 text-[11px] text-slate-400 font-medium truncate">
+                  <Globe size={12} className="text-sky-400 shrink-0" />
+                  <span className="truncate">Overseas</span>
+                </div>
+                <div className="text-xl font-mono font-bold text-white tabular-nums mt-1">
+                  {geoSummary ? geoSummary.overseasCountries : '—'}
+                </div>
+              </div>
+
+              <div className="bg-slate-900/90 border border-slate-800 rounded-xl px-3.5 py-3 min-w-0">
+                <div className="flex items-center gap-1.5 text-[11px] text-slate-400 font-medium truncate">
+                  <FileText size={12} className="text-emerald-400 shrink-0" />
+                  <span className="truncate">Live Reports</span>
+                </div>
+                <div className="text-xl font-mono font-bold text-emerald-400 tabular-nums mt-1">
+                  {geoSummary ? geoSummary.liveReports.toLocaleString('en-IN') : publishedCount.toLocaleString('en-IN')}
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* Middle Row: 7-Day Velocity + Category Breakdown */}

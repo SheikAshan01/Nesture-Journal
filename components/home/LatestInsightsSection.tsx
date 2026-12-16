@@ -15,15 +15,10 @@ import {
   ArrowRight,
   TrendingUp,
   TrendingDown,
-  Building,
-  BarChart2,
   Globe,
   Cpu,
   MapPin,
   ShieldCheck,
-  Map as MapIcon,
-  FileText,
-  Landmark,
 } from 'lucide-react';
 
 interface ArticleItem {
@@ -38,13 +33,6 @@ interface ArticleItem {
   image: string;
   sourceName: string;
   locationLabel: string;
-}
-
-interface GeoCoverageSummary {
-  indiaStates: number;
-  indiaDistricts: number;
-  overseasCountries: number;
-  liveReports: number;
 }
 
 function resolveCountryLabel(countryCode?: string | null): string {
@@ -87,7 +75,6 @@ export default function LatestInsightsSection() {
   const [market, setMarket] = useState<LiveMarketOverview | null>(null);
   const [marketRange, setMarketRange] = useState<MarketRange>('6mo');
   const [marketLoading, setMarketLoading] = useState(false);
-  const [geoSummary, setGeoSummary] = useState<GeoCoverageSummary | null>(null);
   const insightsRowRef = useRef<HTMLDivElement>(null);
   const dragBaseRef = useRef({ imgHeight: 180, marketHeight: 404, widthPct: 58, rowWidth: 1200 });
 
@@ -133,26 +120,6 @@ export default function LatestInsightsSection() {
       })
       .catch(() => {})
       .finally(() => setArticlesLoaded(true));
-  }, []);
-
-  useEffect(() => {
-    fetch('/api/geo/hierarchy?scope=published', { cache: 'no-store' })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data?.summary && Array.isArray(data?.countries)) {
-          const liveReports = data.countries.reduce(
-            (sum: number, c: any) => sum + (Number(c.publishedCount) || 0),
-            0
-          );
-          setGeoSummary({
-            indiaStates: Number(data.summary.indiaStates) || 36,
-            indiaDistricts: Number(data.summary.indiaDistricts) || 802,
-            overseasCountries: Number(data.summary.overseasCountriesWithPublished) || 0,
-            liveReports,
-          });
-        }
-      })
-      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -454,116 +421,16 @@ export default function LatestInsightsSection() {
                   })()}
                 </div>
 
-                {/* Interactive Live Chart on Left + 3 Real KPI Stats Stacked on Right */}
-                <div className="grid grid-cols-1 xl:grid-cols-12 gap-3.5 items-center mt-3">
-                  <div className="xl:col-span-7 min-w-0">
-                    <LiveRealtyChart
-                      dataPoints={market?.index?.dataPoints || []}
-                      range={marketRange}
-                      onRangeChange={(r) => setMarketRange(r)}
-                      compact
-                      accentColor={theme?.primaryColor || '#008F5A'}
-                      loading={marketLoading}
-                    />
-                  </div>
-
-                  {/* 3 Live KPI Cards */}
-                  <div className="xl:col-span-5 grid grid-cols-1 sm:grid-cols-3 xl:grid-cols-1 gap-2">
-                    {(market?.kpis || [
-                      { key: 'k1', label: 'Housing Developers', value: 'Loading...', sublabel: 'Live NSE residential index', isPositive: true },
-                      { key: 'k2', label: 'Commercial & Infra', value: 'Loading...', sublabel: 'Live NSE commercial index', isPositive: true },
-                      { key: 'k3', label: 'Coverage Network', value: 'Loading...', sublabel: 'Live district coverage', isPositive: true },
-                    ]).map((kpi, idx) => {
-                      const Icon = idx === 0 ? Building : idx === 1 ? BarChart2 : Globe;
-                      return (
-                        <div
-                          key={kpi.key}
-                          className="bg-softBg border border-editorialBorder p-2.5 rounded-lg flex items-center space-x-2 min-w-0"
-                        >
-                          <div className="p-1.5 bg-emerald-100 text-emerald-deep rounded flex-shrink-0">
-                            <Icon size={14} />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="text-[9px] text-editorialText-secondary font-medium truncate">{kpi.label}</div>
-                            <div
-                              className={`text-xs font-bold font-mono truncate tabular-nums ${
-                                kpi.isPositive ? 'text-emerald-brand' : 'text-red-600'
-                              }`}
-                            >
-                              {kpi.value}
-                            </div>
-                            <div className="text-[9px] text-editorialText-muted truncate">{kpi.sublabel}</div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-
-              {/* Pan-India & Global Coverage Summary Strip */}
-              <div
-                data-testid="coverage-summary-strip"
-                className="bg-navy-900 text-white rounded-xl p-3 sm:p-3.5 border border-navy-800 space-y-2.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <Globe size={13} className="text-emerald-light shrink-0" />
-                    <span className="text-[10px] sm:text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-light truncate">
-                      Pan-India &amp; Global Coverage
-                    </span>
-                  </div>
-                  {isPageVisible('/articles') && (
-                    <Link
-                      href="/articles"
-                      className="text-[10px] font-mono text-gray-300 hover:text-emerald-light inline-flex items-center gap-1 flex-shrink-0 transition"
-                    >
-                      <span>Explore Regions</span>
-                      <ArrowRight size={10} />
-                    </Link>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  <div className="bg-navy-950/70 border border-navy-800 rounded-lg px-2.5 py-2 min-w-0">
-                    <div className="flex items-center gap-1 text-[9px] text-gray-400 font-medium truncate">
-                      <Landmark size={10} className="text-emerald-brand shrink-0" />
-                      <span className="truncate">Indian States</span>
-                    </div>
-                    <div className="text-sm font-mono font-bold text-white tabular-nums mt-0.5">
-                      {geoSummary ? geoSummary.indiaStates : '36'}
-                    </div>
-                  </div>
-
-                  <div className="bg-navy-950/70 border border-navy-800 rounded-lg px-2.5 py-2 min-w-0">
-                    <div className="flex items-center gap-1 text-[9px] text-gray-400 font-medium truncate">
-                      <MapIcon size={10} className="text-amber-300 shrink-0" />
-                      <span className="truncate">Districts</span>
-                    </div>
-                    <div className="text-sm font-mono font-bold text-white tabular-nums mt-0.5">
-                      {geoSummary ? geoSummary.indiaDistricts.toLocaleString('en-IN') : '802'}
-                    </div>
-                  </div>
-
-                  <div className="bg-navy-950/70 border border-navy-800 rounded-lg px-2.5 py-2 min-w-0">
-                    <div className="flex items-center gap-1 text-[9px] text-gray-400 font-medium truncate">
-                      <Globe size={10} className="text-sky-400 shrink-0" />
-                      <span className="truncate">Overseas</span>
-                    </div>
-                    <div className="text-sm font-mono font-bold text-white tabular-nums mt-0.5">
-                      {geoSummary ? geoSummary.overseasCountries : '—'}
-                    </div>
-                  </div>
-
-                  <div className="bg-navy-950/70 border border-navy-800 rounded-lg px-2.5 py-2 min-w-0">
-                    <div className="flex items-center gap-1 text-[9px] text-gray-400 font-medium truncate">
-                      <FileText size={10} className="text-emerald-400 shrink-0" />
-                      <span className="truncate">Live Reports</span>
-                    </div>
-                    <div className="text-sm font-mono font-bold text-emerald-light tabular-nums mt-0.5">
-                      {geoSummary ? geoSummary.liveReports.toLocaleString('en-IN') : '—'}
-                    </div>
-                  </div>
+                {/* Interactive Live Chart (Full Width) */}
+                <div className="mt-3 min-w-0">
+                  <LiveRealtyChart
+                    dataPoints={market?.index?.dataPoints || []}
+                    range={marketRange}
+                    onRangeChange={(r) => setMarketRange(r)}
+                    compact
+                    accentColor={theme?.primaryColor || '#008F5A'}
+                    loading={marketLoading}
+                  />
                 </div>
               </div>
 
