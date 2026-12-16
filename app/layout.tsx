@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import ThemeProvider from '@/components/common/ThemeProvider';
 import prisma from '@/lib/db';
+import { getSiteUrl } from '@/lib/seo/site-url';
 import {
   DEFAULT_THEME,
   FONT_BODY_OPTIONS,
@@ -21,12 +22,15 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
+const siteUrl = getSiteUrl();
+
 export const metadata: Metadata = {
   title: 'Nesture Journal | Real Estate News, Insights, Research & Market Intelligence',
   description:
-    'In-depth real estate news, market trends, policy updates and expert insights from India and around the world — all in one place.',
+    'In-depth real estate news, market trends, policy updates and expert insights across 36 Indian States/UTs, 802 districts, and 243 countries.',
   keywords: [
     'Real Estate News',
+    'India Real Estate',
     'Commercial Real Estate',
     'Residential Housing',
     'REITs',
@@ -36,27 +40,38 @@ export const metadata: Metadata = {
     'Market Intelligence',
   ],
   authors: [{ name: 'Nesture Journal Editorial Board' }],
-  metadataBase: new URL('http://localhost:3000'),
+  metadataBase: new URL(siteUrl),
   alternates: {
     canonical: '/',
+    types: {
+      'application/rss+xml': `${siteUrl}/feed.xml`,
+    },
   },
   openGraph: {
-    title: 'Nesture Journal | Real Estate News & Intelligence',
+    title: 'Nesture Journal | Real Estate News & Market Intelligence',
     description:
-      'In-depth real estate news, market trends, policy updates and expert insights.',
-    url: 'http://localhost:3000',
+      'In-depth real estate news, market trends, policy updates and expert insights from India and around the world.',
+    url: siteUrl,
     siteName: 'Nesture Journal',
     locale: 'en_IN',
     type: 'website',
+    images: [{ url: `${siteUrl}/images/logo.png`, width: 512, height: 512, alt: 'Nesture Journal' }],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Nesture Journal | Real Estate Intelligence',
-    description: 'In-depth real estate news and market analysis.',
+    description: 'In-depth real estate news, infrastructure tracking, and market analysis.',
   },
   robots: {
     index: true,
     follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-image-preview': 'large',
+      'max-snippet': -1,
+      'max-video-preview': -1,
+    },
   },
 };
 
@@ -94,20 +109,27 @@ export default async function RootLayout({
     '@context': 'https://schema.org',
     '@type': 'NewsMediaOrganization',
     name: 'Nesture Journal',
-    url: 'http://localhost:3000',
-    logo: 'http://localhost:3000/images/logo.png',
+    url: siteUrl,
+    logo: {
+      '@type': 'ImageObject',
+      url: `${siteUrl}/images/logo.png`,
+    },
     description:
-      'Real Estate News, Insights, Research & Market Intelligence Platform.',
+      'Pan-India & Global Real Estate News, Infrastructure Tracking, Research & Market Intelligence Platform.',
+    areaServed: [
+      { '@type': 'Country', name: 'India' },
+      { '@type': 'Place', name: 'Global' },
+    ],
   };
 
   const jsonLdWebSite = {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
     name: 'Nesture Journal',
-    url: 'http://localhost:3000',
+    url: siteUrl,
     potentialAction: {
       '@type': 'SearchAction',
-      target: 'http://localhost:3000/search?q={search_term_string}',
+      target: `${siteUrl}/search?q={search_term_string}`,
       'query-input': 'required name=search_term_string',
     },
   };

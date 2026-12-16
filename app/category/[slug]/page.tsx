@@ -8,6 +8,7 @@ import { notFound } from 'next/navigation';
 import { Clock, ArrowRight, MapPin, ChevronRight } from 'lucide-react';
 import LocationExplorerFilters, { FilterHierarchyNode } from '@/components/articles/LocationExplorerFilters';
 import type { Metadata } from 'next';
+import { getSiteUrl } from '@/lib/seo/site-url';
 
 interface CategoryPageProps {
   params: { slug: string };
@@ -20,19 +21,43 @@ interface CategoryPageProps {
   };
 }
 
-export async function generateMetadata({ params }: CategoryPageProps): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: CategoryPageProps): Promise<Metadata> {
   const category = await prisma.category.findUnique({
     where: { slug: params.slug },
   });
 
   if (!category) {
-    return { title: 'Category Not Found | Nesture Journal' };
+    return { title: 'Category Not Found | Nesture Journal', robots: { index: false, follow: false } };
   }
 
+  const siteUrl = getSiteUrl();
+  const locParts = [searchParams?.district, searchParams?.state, searchParams?.country].filter(Boolean);
+  const locSuffix = locParts.length > 0 ? ` — ${locParts.join(', ')}` : '';
+  const title =
+    (category.seoTitle || `${category.name} Real Estate News & Market Trends`) + `${locSuffix} | Nesture Journal`;
+  const description =
+    category.seoDescription ||
+    category.description ||
+    `In-depth real estate reporting, policy updates, and regional market intelligence in ${category.name}${locSuffix}.`;
+
   return {
-    title: category.seoTitle || `${category.name} Real Estate News & Market Trends | Nesture Journal`,
-    description: category.seoDescription || category.description || `In-depth reporting and intelligence in ${category.name}.`,
-    alternates: { canonical: `/category/${category.slug}` },
+    title,
+    description,
+    keywords: [category.name, `${category.name} Real Estate`, 'India Property News', ...locParts as string[]],
+    alternates: { canonical: `${siteUrl}/category/${category.slug}` },
+    openGraph: {
+      title,
+      description,
+      url: `${siteUrl}/category/${category.slug}`,
+      siteName: 'Nesture Journal',
+      locale: 'en_IN',
+      type: 'website',
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+    },
   };
 }
 

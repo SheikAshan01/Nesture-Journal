@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Clock, ArrowRight } from 'lucide-react';
 import type { Metadata } from 'next';
+import { getSiteUrl } from '@/lib/seo/site-url';
 
 interface SubcategoryPageProps {
   params: { slug: string; subslug: string };
@@ -22,10 +23,28 @@ export async function generateMetadata({ params }: SubcategoryPageProps): Promis
     where: { categoryId: category.id, slug: params.subslug },
   });
 
+  const siteUrl = getSiteUrl();
+  const title = `${subcategory?.name || 'Subcategory'} in ${category.name} | Nesture Journal`;
+  const description = `Specialized real estate intelligence and regional news in ${subcategory?.name || category.name}.`;
+  const canonical = `${siteUrl}/category/${params.slug}/${params.subslug}`;
+
   return {
-    title: `${subcategory?.name || 'Subcategory'} in ${category.name} | Nesture Journal`,
-    description: `Specialized real estate intelligence in ${subcategory?.name || ''}.`,
-    alternates: { canonical: `/category/${params.slug}/${params.subslug}` },
+    title,
+    description,
+    alternates: { canonical },
+    openGraph: {
+      title,
+      description,
+      url: canonical,
+      siteName: 'Nesture Journal',
+      locale: 'en_IN',
+      type: 'website',
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+    },
   };
 }
 

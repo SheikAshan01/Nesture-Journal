@@ -1,4 +1,5 @@
 import React from 'react';
+import type { Metadata } from 'next';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import RealtyStocksTicker from '@/components/home/RealtyStocksTicker';
@@ -7,6 +8,25 @@ import HeroSection from '@/components/home/HeroSection';
 import CategoryRibbon from '@/components/home/CategoryRibbon';
 import SectorSpotlight from '@/components/home/SectorSpotlight';
 import LatestInsightsSection from '@/components/home/LatestInsightsSection';
+import { getSiteUrl } from '@/lib/seo/site-url';
+
+const siteUrl = getSiteUrl();
+
+export const metadata: Metadata = {
+  title: 'Nesture Journal | Pan-India & Global Real Estate News & Market Intelligence',
+  description:
+    'Live real estate news, RERA policy updates, NIFTY Realty benchmarks, and property intelligence across 36 Indian States/UTs, 802 districts, and 243 countries.',
+  alternates: { canonical: `${siteUrl}/` },
+  openGraph: {
+    title: 'Nesture Journal | Real Estate News & Market Intelligence',
+    description:
+      'Live real estate news, infrastructure updates, and market intelligence across India and global property markets.',
+    url: `${siteUrl}/`,
+    siteName: 'Nesture Journal',
+    locale: 'en_IN',
+    type: 'website',
+  },
+};
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;

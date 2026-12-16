@@ -19,6 +19,7 @@ import {
   MapPin,
 } from 'lucide-react';
 import type { Metadata } from 'next';
+import { getSiteUrl } from '@/lib/seo/site-url';
 import { sanitizeEditorialHtml, sanitizeSafeHrefOrSrc } from '@/lib/security/sanitize';
 import ArticleAdSlot, { ArticleSideAdAside } from '@/components/article/ArticleAdSlot';
 
@@ -29,33 +30,75 @@ interface ArticlePageProps {
 export async function generateMetadata({ params }: ArticlePageProps): Promise<Metadata> {
   const article = await prisma.article.findUnique({
     where: { slug: params.slug },
-    include: { category: true, author: true },
+    include: { category: true, author: true, tags: { include: { tag: true } } },
   });
 
   if (!article) {
-    return { title: 'Story Not Found | Nesture Journal' };
+    return { title: 'Story Not Found | Nesture Journal', robots: { index: false, follow: false } };
   }
+
+  const siteUrl = getSiteUrl();
+  const canonicalUrl = article.canonicalUrl || `${siteUrl}/articles/${article.slug}`;
+  const isIndexable = article.status === 'PUBLISHED' && !article.isDeleted;
+  const tagNames = article.tags.map((t) => t.tag.name);
+  const geoParts = [article.districtName, article.stateName, article.countryCode].filter(Boolean);
+  const keywords = Array.from(
+    new Set([
+      article.category?.name,
+      article.districtName,
+      article.stateName,
+      article.countryCode === 'IN' ? 'India Real Estate' : article.countryCode,
+      ...tagNames,
+    ].filter(Boolean) as string[])
+  );
 
   return {
     title: article.seoTitle || `${article.title} | Nesture Journal`,
     description: article.seoDescription || article.shortDescription,
+    keywords,
     alternates: {
-      canonical: article.canonicalUrl || `/articles/${article.slug}`,
+      canonical: canonicalUrl,
+    },
+    robots: {
+      index: isIndexable,
+      follow: true,
+      googleBot: {
+        index: isIndexable,
+        follow: true,
+        'max-image-preview': 'large',
+        'max-snippet': -1,
+      },
     },
     openGraph: {
-      title: article.title,
-      description: article.shortDescription,
+      title: article.seoTitle || article.title,
+      description: article.seoDescription || article.shortDescription,
+      url: canonicalUrl,
+      siteName: 'Nesture Journal',
+      locale: 'en_IN',
       type: 'article',
       publishedTime: article.publicationDate?.toISOString(),
+      modifiedTime: article.updatedDate?.toISOString(),
+      section: article.category?.name,
+      tags: tagNames,
       authors: [article.author.name],
-      images: article.featuredImage ? [{ url: article.featuredImage }] : [],
+      images: article.featuredImage
+        ? [{ url: article.featuredImage, alt: article.imageAlt || article.title }]
+        : [],
     },
     twitter: {
       card: 'summary_large_image',
-      title: article.title,
-      description: article.shortDescription,
+      title: article.seoTitle || article.title,
+      description: article.seoDescription || article.shortDescription,
       images: article.featuredImage ? [article.featuredImage] : [],
     },
+    ...(geoParts.length > 0
+      ? {
+          other: {
+            ...(article.countryCode ? { 'geo.region': article.countryCode } : {}),
+            ...(geoParts.length > 0 ? { 'geo.placename': geoParts.join(', ') } : {}),
+          },
+        }
+      : {}),
   };
 }
 
@@ -94,30 +137,66 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
     orderBy: { publicationDate: 'desc' },
   });
 
-  const jsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'NewsArticle',
-    headline: article.title,
-    description: article.shortDescription,
-    image: article.featuredImage ? [article.featuredImage] : [],
-    datePublished: article.publicationDate?.toISOString(),
-    dateModified: article.updatedDate.toISOString(),
-    author: [
-      {
-        '@type': 'Person',
-        name: article.author.name,
+  const siteUrl = getSiteUrl();
+  const articleUrl = `${siteUrl}/articles/${article.slug}`;
+  const locationObj =
+    article.countryCode || article.stateName || article.districtName
+      ? {
+          '@type': 'Place',
+          name: [article.districtName, article.stateName, article.countryCode].filter(Boolean).join(', '),
+          address: {
+            '@type': 'PostalAddress',
+            ...(article.districtName ? { addressLocality: article.districtName } : {}),
+            ...(article.stateName ? { addressRegion: article.stateName } : {}),
+            ...(article.countryCode ? { addressCountry: article.countryCode } : {}),
+          },
+        }
+      : undefined;
+
+  const jsonLd = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'NewsArticle',
+      headline: article.seoTitle || article.title,
+      description: article.seoDescription || article.shortDescription,
+      image: article.featuredImage ? [article.featuredImage] : [],
+      datePublished: article.publicationDate?.toISOString(),
+      dateModified: article.updatedDate.toISOString(),
+      articleSection: article.category.name,
+      keywords: article.tags.map((t) => t.tag.name).join(', '),
+      ...(locationObj ? { contentLocation: locationObj, spatialCoverage: locationObj } : {}),
+      author: [
+        {
+          '@type': 'Person',
+          name: article.author.name,
+        },
+      ],
+      publisher: {
+        '@type': 'NewsMediaOrganization',
+        name: 'Nesture Journal',
+        url: siteUrl,
+        logo: {
+          '@type': 'ImageObject',
+          url: `${siteUrl}/images/logo.png`,
+        },
       },
-    ],
-    publisher: {
-      '@type': 'Organization',
-      name: 'Nesture Journal',
-      logo: {
-        '@type': 'ImageObject',
-        url: 'http://localhost:3000/images/logo.png',
-      },
+      mainEntityOfPage: articleUrl,
     },
-    mainEntityOfPage: `http://localhost:3000/articles/${article.slug}`,
-  };
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: siteUrl },
+        {
+          '@type': 'ListItem',
+          position: 2,
+          name: article.category.name,
+          item: `${siteUrl}/category/${article.category.slug}`,
+        },
+        { '@type': 'ListItem', position: 3, name: article.title, item: articleUrl },
+      ],
+    },
+  ];
 
   const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
   const safeHtmlContent = article.content.includes('<') ? sanitizeEditorialHtml(article.content) : '';
