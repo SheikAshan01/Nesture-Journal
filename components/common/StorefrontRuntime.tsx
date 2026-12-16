@@ -746,14 +746,7 @@ export default function StorefrontRuntime({
   const searchParams = useSearchParams();
   const { draftBlock, selectedSectionKey, selectedElementKey, studioMode } = useTheme();
   const isAdmin = pathname.startsWith('/admin');
-  const [persistedIframePreview, setPersistedIframePreview] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    try {
-      return window.self !== window.top && sessionStorage.getItem('nj_studio_preview') === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [persistedIframePreview, setPersistedIframePreview] = useState(false);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;

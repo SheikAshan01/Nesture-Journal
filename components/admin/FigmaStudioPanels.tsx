@@ -1476,18 +1476,71 @@ export function FigmaAdsManagerTab({
     });
   };
 
+  const compressImageForUpload = async (file: File): Promise<File> => {
+    if (!file.type.startsWith('image/') || file.type === 'image/gif' || file.type === 'image/svg+xml' || file.size <= 1.8 * 1024 * 1024) {
+      return file;
+    }
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('read_failed'));
+        reader.readAsDataURL(file);
+      });
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const i = new Image();
+        i.onload = () => resolve(i);
+        i.onerror = () => reject(new Error('img_failed'));
+        i.src = dataUrl;
+      });
+      const maxDim = 1920;
+      const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return file;
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob((b) => resolve(b), 'image/webp', 0.84)
+      );
+      if (!blob || blob.size >= file.size) return file;
+      const baseName = file.name.replace(/\.[^.]+$/, '') || 'ad-media';
+      return new File([blob], `${baseName}.webp`, { type: 'image/webp' });
+    } catch {
+      return file;
+    }
+  };
+
   const handleFileUpload = async (key: 'top' | 'left' | 'right', file?: File | null) => {
     if (!file) return;
     setUploadingSlot(key);
     setUploadError('');
     try {
+      const preparedFile = await compressImageForUpload(file);
+      if (preparedFile.size > 4.2 * 1024 * 1024) {
+        setUploadError(
+          `File is ${(preparedFile.size / (1024 * 1024)).toFixed(1)} MB — exceeds Vercel's 4.5 MB limit. Use a smaller file or paste a YouTube / Vimeo / video URL below.`
+        );
+        return;
+      }
       const formData = new FormData();
-      formData.append('file', file);
+      formData.append('file', preparedFile);
       formData.append('alt', `${key} article ad`);
       const res = await fetch('/api/media', { method: 'POST', body: formData });
-      const data = await res.json();
+      if (res.status === 413) {
+        setUploadError('File exceeds the 4.5 MB server upload limit. Please compress it or paste a direct URL.');
+        return;
+      }
+      const rawText = await res.text();
+      let data: any = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        data = {};
+      }
       if (!res.ok || !data?.media?.url) {
-        setUploadError(data?.error || 'Upload failed.');
+        setUploadError(data?.error || `Upload failed (HTTP ${res.status}).`);
         return;
       }
       const isVid = String(data.media.mimeType || '').startsWith('video/');

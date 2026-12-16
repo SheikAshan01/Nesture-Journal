@@ -346,19 +346,20 @@ export default function VisualCustomizerStudio() {
   const [canRedo, setCanRedo] = useState(false);
 
 
-  // Presets State
-  const [presets, setPresets] = useState<ThemePreset[]>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem('nesture_custom_presets');
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          return [...BUILTIN_PRESETS, ...parsed];
+  // Presets State (load custom presets after mount to avoid SSR hydration mismatch #425/#422)
+  const [presets, setPresets] = useState<ThemePreset[]>(BUILTIN_PRESETS);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('nesture_custom_presets');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setPresets([...BUILTIN_PRESETS, ...parsed]);
         }
-      } catch {}
-    }
-    return BUILTIN_PRESETS;
-  });
+      }
+    } catch {}
+  }, []);
   const [newPresetName, setNewPresetName] = useState('');
   const [showSavePresetModal, setShowSavePresetModal] = useState(false);
 
