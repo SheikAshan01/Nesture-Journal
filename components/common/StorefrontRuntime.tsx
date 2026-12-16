@@ -1513,40 +1513,42 @@ export default function StorefrontRuntime({
           isBlockActive ? 'ring-2 ring-emerald-500 rounded-xl' : 'hover:ring-1 hover:ring-emerald-400/60 rounded-xl'
         }`}
       >
-        {isBlockActive && (
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="absolute top-1.5 right-3 z-30 inline-flex items-center gap-1.5 bg-slate-900/95 text-white text-[10px] font-mono font-bold rounded-lg shadow-lg border border-white/15 px-2 py-1 select-none"
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className={`absolute top-1.5 right-3 z-30 inline-flex items-center gap-1.5 bg-slate-900/95 text-white text-[10px] font-mono font-bold rounded-lg shadow-lg border border-white/15 px-2 py-1 select-none transition-opacity ${
+            isBlockActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+          }`}
+        >
+          <span className="text-emerald-300">{wLabel} × {hLabel}</span>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              postStudioEvent({ type: 'STUDIO_EDIT_BLOCK', blockId: block.id, isDraft });
+            }}
+            title="Customize this block in dock"
+            className="p-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white"
           >
-            <span className="text-emerald-300">{wLabel} × {hLabel}</span>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                postStudioEvent({ type: 'STUDIO_EDIT_BLOCK', blockId: block.id, isDraft });
-              }}
-              title="Customize this block in dock"
-              className="p-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white"
-            >
-              <Pencil size={10} />
-            </button>
-            <button
-              type="button"
-              data-testid={`slot-block-delete-${block.id}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                setSelectedFreeBlockId(null);
-                postStudioEvent({ type: 'STUDIO_DELETE_BLOCK', blockId: block.id, isDraft });
-              }}
-              title="Delete this block"
-              className="p-1 rounded bg-rose-600 hover:bg-rose-700 text-white"
-            >
-              <Trash2 size={10} />
-            </button>
-          </div>
-        )}
+            <Pencil size={10} />
+          </button>
+          <button
+            type="button"
+            data-testid={`slot-block-delete-${block.id}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              setSelectedFreeBlockId(null);
+              postStudioEvent({ type: 'STUDIO_DELETE_BLOCK', blockId: block.id, isDraft });
+            }}
+            title="Delete this block"
+            className="p-1 rounded bg-rose-600 hover:bg-rose-700 text-white"
+          >
+            <Trash2 size={10} />
+          </button>
+        </div>
 
-        <CustomBlockRenderer block={block} isDraftPreview={isDraft} />
+        <div className="[&_a]:pointer-events-none">
+          <CustomBlockRenderer block={block} isDraftPreview={isDraft} />
+        </div>
 
         {isBlockActive && (
           <>
@@ -1665,21 +1667,23 @@ export default function StorefrontRuntime({
               height: `${block.heightPx ?? 140}px`,
               zIndex: isDraft ? 60 : 40,
             }}
-            className={`group overflow-hidden ${isPreview ? 'cursor-pointer' : ''} ${
+            className={`group ${isPreview ? 'cursor-pointer' : ''} ${
               isBlockActive ? 'ring-2 ring-emerald-500 rounded-xl' : isPreview ? 'hover:ring-1 hover:ring-emerald-400/60 rounded-xl' : ''
             }`}
           >
-            {isBlockActive && (
+            {isPreview && (
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="absolute -top-7 left-0 z-20 inline-flex items-center gap-1 bg-slate-900 text-white text-[10px] font-mono font-bold rounded-t-lg shadow-md border border-white/15 px-1.5 py-0.5 select-none"
+                className={`absolute top-1.5 right-1.5 z-30 inline-flex items-center gap-1 bg-slate-900/95 text-white text-[10px] font-mono font-bold rounded-lg shadow-lg border border-white/15 px-1.5 py-1 select-none transition-opacity ${
+                  isBlockActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                }`}
               >
                 <span
                   onMouseDown={(e) => startFreeBlockDrag(e, block, isDraft)}
                   title="Drag to move this box anywhere on the page"
                   className="cursor-move px-1 py-0.5 hover:text-emerald-300"
                 >
-                  ✥ Move ({Math.round(block.xPct ?? 0)}%, {Math.round(block.yPx ?? 0)}px)
+                  ✥ {Math.round(block.widthPx ?? 360)}×{Math.round(block.heightPx ?? 140)}
                 </span>
                 <button
                   type="button"
@@ -1716,7 +1720,9 @@ export default function StorefrontRuntime({
               </div>
             )}
 
-            <CustomBlockRenderer block={block} isDraftPreview={isDraft} />
+            <div className={`w-full h-full overflow-hidden rounded-xl ${isPreview ? '[&_a]:pointer-events-none' : ''}`}>
+              <CustomBlockRenderer block={block} isDraftPreview={isDraft} />
+            </div>
 
             {isBlockActive && (
               <>
