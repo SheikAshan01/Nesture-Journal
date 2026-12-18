@@ -123,15 +123,58 @@ export async function GET(req: NextRequest) {
       ];
     }
 
+    const includeContent = searchParams.get('includeContent') === '1' || requestsUnpublished;
+    const isPublicPublishedList = !requestsUnpublished && where.status === 'PUBLISHED';
+
+    const articleSelect = {
+      id: true,
+      title: true,
+      slug: true,
+      shortDescription: true,
+      ...(includeContent ? { content: true } : {}),
+      featuredImage: true,
+      imageAlt: true,
+      categoryId: true,
+      subcategoryId: true,
+      authorId: true,
+      status: true,
+      publicationDate: true,
+      updatedDate: true,
+      readingTime: true,
+      seoTitle: true,
+      seoDescription: true,
+      canonicalUrl: true,
+      sourceAttribution: true,
+      sourceName: true,
+      sourceUrl: true,
+      originalLanguage: true,
+      stateName: true,
+      districtName: true,
+      relevanceStatus: true,
+      editorialReadiness: true,
+      imageStatus: true,
+      imageRightsStatus: true,
+      imageAttribution: true,
+      factCheckStatus: true,
+      isAiGenerated: true,
+      isFeatured: true,
+      isTrending: true,
+      isBreaking: true,
+      isDeleted: true,
+      viewCount: true,
+      countryCode: true,
+      continent: true,
+      priorityLevel: true,
+      category: { select: { id: true, name: true, slug: true, color: true } },
+      subcategory: { select: { id: true, name: true, slug: true } },
+      author: { select: { id: true, name: true, slug: true, avatar: true, roleTitle: true } },
+      tags: { include: { tag: true } },
+    };
+
     const [articles, total] = await Promise.all([
       prisma.article.findMany({
         where,
-        include: {
-          category: { select: { id: true, name: true, slug: true, color: true } },
-          subcategory: { select: { id: true, name: true, slug: true } },
-          author: { select: { id: true, name: true, slug: true, avatar: true, roleTitle: true } },
-          tags: { include: { tag: true } },
-        },
+        select: articleSelect,
         orderBy: [
           { isBreaking: 'desc' },
           { publicationDate: 'desc' },
@@ -152,7 +195,12 @@ export async function GET(req: NextRequest) {
         totalPages: Math.ceil(total / limit),
       },
     });
-    response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+    response.headers.set(
+      'Cache-Control',
+      isPublicPublishedList
+        ? 'public, s-maxage=30, stale-while-revalidate=120'
+        : 'no-store, no-cache, must-revalidate, max-age=0'
+    );
     return response;
   } catch (error) {
     console.error('Articles fetch error:', error);

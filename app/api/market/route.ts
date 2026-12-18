@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json(overview, {
       headers: {
-        'Cache-Control': 'no-store, max-age=0',
+        'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=120',
       },
     });
   } catch (error: any) {

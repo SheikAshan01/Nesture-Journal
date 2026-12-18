@@ -296,7 +296,14 @@ export async function GET(req: NextRequest) {
           overseasCountriesWithAnyArticles: countries.filter((c) => !c.isPrimary && c.totalCount > 0).length,
         },
       },
-      { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0' } }
+      {
+        headers: {
+          'Cache-Control':
+            scope === 'published'
+              ? 'public, s-maxage=60, stale-while-revalidate=300'
+              : 'no-store, no-cache, must-revalidate, max-age=0',
+        },
+      }
     );
   } catch (err: any) {
     console.error('Geo hierarchy API error:', err);

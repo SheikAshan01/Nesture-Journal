@@ -54,7 +54,10 @@ export async function GET() {
       });
     }
 
-    return NextResponse.json({ categories });
+    return NextResponse.json(
+      { categories },
+      { headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' } }
+    );
   } catch (error) {
     console.error('Fetch categories error:', error);
     return NextResponse.json({ categories: [], error: 'Failed to fetch categories' }, { status: 200 });
