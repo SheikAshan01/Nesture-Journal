@@ -520,11 +520,8 @@ async def discover_and_sync_real_publishers(
                     if candidate_name.lower() in existing_names:
                         continue
                     existing_names.add(candidate_name.lower())
-                    c_name, s_name, d_name = classify_source_geo(
-                        candidate_name,
-                        clean_url,
-                        region_label,
-                    )
+                    # A feed query location is not the publisher address.
+                    c_name, s_name, d_name = None, None, None
                     cur.execute(
                         '''
                         INSERT INTO "ContentSource"
@@ -535,8 +532,8 @@ async def discover_and_sync_real_publishers(
                             f"src_{uuid.uuid4().hex[:18]}",
                             candidate_name,
                             clean_url,
-                            f"{region_label} • Verified Publisher",
-                            f"Verified real estate & infrastructure news publisher ({host}).",
+                            "Discovered publisher",
+                            "Feed discovery. Publisher identity unconfirmed.",
                             c_name,
                             s_name,
                             d_name,

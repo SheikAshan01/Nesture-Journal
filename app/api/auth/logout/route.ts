@@ -5,7 +5,7 @@ import { logAuditEvent } from '@/lib/auth/audit';
 export async function POST(req: NextRequest) {
   try {
     const user = await getCurrentUser();
-    const ip = req.headers.get('x-forwarded-for') || req.ip || '127.0.0.1';
+    const ip = req.headers.get('x-forwarded-for') || 'unknown';
 
     if (user) {
       await logAuditEvent({

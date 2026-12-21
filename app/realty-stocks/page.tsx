@@ -20,6 +20,7 @@ export const revalidate = 0;
 export default async function RealtyStocksPage() {
   const overview = await getLiveMarketOverview('1mo');
   const stocks = [...overview.stocks].sort((a, b) => b.currentValue - a.currentValue);
+  if (!stocks.length || !overview.index.dataPoints.length) return <><Header/><main className="p-10 mx-auto"><h1>Realty Equities & Listed Developers</h1><p>Market quotes temporarily unavailable. Please check again later.</p></main><Footer/></>;
   const idxUp = overview.index.percentChange >= 0;
 
   return (
@@ -44,8 +45,8 @@ export default async function RealtyStocksPage() {
               <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-600"></span>
             </span>
             <span>
-              <strong>LIVE NSE MARKET FEED.</strong> Quotes synced at{' '}
-              {new Date(overview.fetchedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}.
+              <strong>{overview.source==='CACHE_FALLBACK'?'Saved quotes':'NSE quotes · may be delayed'}</strong> · Last update{' '}
+              {new Date(overview.fetchedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}) + ' IST'}.
             </span>
           </div>
           <div className="flex items-center space-x-2 font-mono font-bold">
@@ -67,7 +68,7 @@ export default async function RealtyStocksPage() {
               </h1>
             </div>
             <p className="text-xs sm:text-sm text-editorialText-secondary">
-              Live NSE prices, intraday range, and daily movement across top Indian real estate developers.
+              Latest available NSE prices, intraday range, and daily movement across top Indian real estate developers.
             </p>
           </div>
           <Link
@@ -75,7 +76,7 @@ export default async function RealtyStocksPage() {
             className="text-xs font-semibold text-emerald-brand hover:underline inline-flex items-center space-x-1"
           >
             <TrendingUp size={14} />
-            <span>View Live NIFTY Realty Chart →</span>
+            <span>View NIFTY Realty Chart →</span>
           </Link>
         </div>
 

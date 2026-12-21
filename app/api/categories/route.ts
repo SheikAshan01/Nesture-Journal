@@ -32,7 +32,7 @@ export async function GET() {
     let categories = await prisma.category.findMany({
       include: {
         subcategories: true,
-        _count: { select: { articles: true } },
+        _count: { select: { articles: {where:{status:'PUBLISHED',isDeleted:false}} } },
       },
       orderBy: { name: 'asc' },
     });
@@ -48,7 +48,7 @@ export async function GET() {
       categories = await prisma.category.findMany({
         include: {
           subcategories: true,
-          _count: { select: { articles: true } },
+          _count: { select: { articles: {where:{status:'PUBLISHED',isDeleted:false}} } },
         },
         orderBy: { name: 'asc' },
       });

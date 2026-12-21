@@ -129,7 +129,7 @@ def test_india_geo_matching_renamed_same_name_multi_and_isolation(db_session):
     assert res_om.verified_district_lgd_code is None
     assert res_om.verified_district == "Muscat"
 
-    # 8. No-location article: must remain geographically unverified ("GL" / Unknown)
+    # 8. No-location article: must remain geographically unverified ("ZZ" / Unknown)
     res_nogeo = asyncio.run(
         analyze_news_item(
             db=db_session,
@@ -140,7 +140,7 @@ def test_india_geo_matching_renamed_same_name_multi_and_isolation(db_session):
             published_at=datetime.now(timezone.utc),
         )
     )
-    assert res_nogeo.verified_country_code == "GL"
+    assert res_nogeo.verified_country_code == "ZZ"
     assert res_nogeo.verified_district is None
 
 
@@ -189,9 +189,11 @@ def test_separated_health_vs_discovery_and_ut_mappings(db_session):
 
 def test_celery_production_beat_schedule_and_tasks():
     sched = celery_app.conf.beat_schedule
-    assert "india-real-estate-10min-discovery" in sched
-    assert sched["india-real-estate-10min-discovery"]["schedule"] == 300.0
-    assert "worldwide-real-estate-30min-validation" in sched
-    assert sched["worldwide-real-estate-30min-validation"]["schedule"] == 1800.0
+    job = sched["real-estate-10min-discovery"]
+    assert job["task"] == "app.celery_app.scheduled_discovery_task"
+    assert job["schedule"].minute == set(range(0, 60, 10))
+    assert job["schedule"].hour == set(range(24))
+    assert job["options"]["expires"] < 600
+    assert "worldwide-real-estate-30min-validation" not in sched
     assert "app.celery_app.scheduled_discovery_task" in celery_app.tasks
     assert "app.celery_app.scheduled_worldwide_validation_task" in celery_app.tasks

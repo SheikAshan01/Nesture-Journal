@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 import httpx
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import get_settings
 from app.core.security import canonicalize_url
@@ -163,7 +163,7 @@ def is_verified_real_news_item(
 class DistributedRunLock:
     """Acquire Redis distributed lock when available, falling back to process lock locally."""
 
-    def __init__(self, key: str = "nesture:ai_engine:global_scrape_lock", ttl: int = 270) -> None:
+    def __init__(self, key: str = "nesture:ai_engine:global_scrape_lock", ttl: int = 1200) -> None:
         self.key = key
         self.ttl = ttl
         self._redis_client = None
@@ -174,8 +174,9 @@ class DistributedRunLock:
         try:
             import redis
             client = redis.from_url(settings.redis_url, socket_connect_timeout=1.5)
-            if client.set(self.key, "locked", nx=True, ex=self.ttl):
-                self._redis_client = client
+            lock = client.lock(self.key, timeout=self.ttl, blocking=False, thread_local=False)
+            if lock.acquire():
+                self._redis_client = lock
                 return True
             return False
         except Exception:
@@ -186,7 +187,7 @@ class DistributedRunLock:
     def release(self) -> None:
         if self._redis_client is not None:
             try:
-                self._redis_client.delete(self.key)
+                self._redis_client.release()
             except Exception:
                 pass
             self._redis_client = None
@@ -230,7 +231,10 @@ def ensure_default_sources(db: Session) -> List[NewsSource]:
         if old_src and old_src.isEnabled:
             old_src.isEnabled = False
     db.commit()
-    return db.query(NewsSource).filter(NewsSource.isEnabled == True).all()  # noqa: E712
+    # Only direct RSS sources participate here. District queries run in their own stage.
+    return (db.query(NewsSource).options(joinedload(NewsSource.health))
+            .filter(NewsSource.isEnabled.is_(True), NewsSource.sourceType == "RSS", NewsSource.feedUrl.isnot(None))
+            .order_by(NewsSource.lastPolledAt.asc().nullsfirst(), NewsSource.id).all())
 
 
 async def submit_draft_to_nextjs(payload: Dict) -> Optional[str]:
@@ -287,7 +291,7 @@ async def process_discovered_item(
     raw_row = RawNewsItem(
         scrapeRunId=run.id,
         sourceId=source_obj.id if source_obj else None,
-        districtId=district_obj.id if district_obj else None,
+        districtId=None,  # Set only after the source confirms the district.
         sourceUrl=enriched.source_url,
         canonicalUrl=enriched.canonical_url or canon_url,
         title=enriched.title[:480],
@@ -438,14 +442,14 @@ async def process_discovered_item(
     run.relevantSelected += 1
 
     # Bind verified geo-match back to GeoDistrict & DistrictSourceMapping ONLY for India articles
-    matched_dist = district_obj if intel.verified_country_code == "IN" else None
-    if not matched_dist and intel.verified_country_code == "IN" and intel.verified_district:
+    matched_dist = None
+    if intel.verified_country_code == "IN" and intel.verified_district and intel.verified_state:
         q_dist = db.query(GeoDistrict).filter(GeoDistrict.name == intel.verified_district)
         if intel.verified_state:
             q_dist = q_dist.join(GeoState, GeoDistrict.stateId == GeoState.id).filter(
                 GeoState.name == intel.verified_state
             )
-        matched_dist = q_dist.first()
+        matched_dist = q_dist.one_or_none()
     if matched_dist and intel.verified_country_code == "IN":
         raw_row.districtId = matched_dist.id
         now_m = datetime.now(timezone.utc)
@@ -598,8 +602,8 @@ async def run_discovery_cycle(
     include_national_sources: bool = True,
     max_queries_per_district: int = 2,
 ) -> Dict:
-    """Execute one full India-only AI discovery & editorial cycle under distributed lock."""
-    if run_type == "SCHEDULED_10M" and is_collection_paused():
+    """Execute one full AI discovery & editorial cycle under distributed lock."""
+    if run_type.startswith("SCHEDULED") and is_collection_paused():
         return {"status": "PAUSED", "message": "Automated collection is paused by administrator."}
 
     lock = DistributedRunLock()
@@ -608,7 +612,8 @@ async def run_discovery_cycle(
 
     settings = get_settings()
     orig_cost_ai_flag = settings.openai_enabled
-    if not use_ai:
+    scheduled = run_type.startswith("SCHEDULED")
+    if not use_ai or scheduled:
         settings.openai_enabled = False
 
     db = SessionLocal()
@@ -639,7 +644,10 @@ async def run_discovery_cycle(
         # A) Adaptive polling of enabled India publishers with ETag/Last-Modified & circuit breaker
         if include_national_sources and not target_district_id and not target_state_name:
             from app.intelligence.pipeline import classify_real_estate
+            attempts = 0
             for src in sources:
+                if scheduled and attempts >= 6:
+                    break
                 if src.health and src.health.cooldownUntil:
                     cd = src.health.cooldownUntil if src.health.cooldownUntil.tzinfo else src.health.cooldownUntil.replace(tzinfo=timezone.utc)
                     if now < cd:
@@ -654,6 +662,7 @@ async def run_discovery_cycle(
                         continue
                 try:
                     if src.sourceType == "RSS" and src.feedUrl:
+                        attempts += 1
                         allowed = await robots_cache.is_allowed(src.feedUrl, settings.user_agent)
                         src.robotsAllowed = allowed
                         if src.health:
@@ -715,7 +724,7 @@ async def run_discovery_cycle(
                                 if src.stateCode
                                 else None
                             )
-                            for item in rel_items[:8]:
+                            for item in rel_items[:2 if scheduled else 8]:
                                 await process_discovered_item(db, run, item, src, None, state_hint)
                             if src.health:
                                 src.health.status = "HEALTHY"
@@ -762,17 +771,11 @@ async def run_discovery_cycle(
                 .all()
             )
         else:
-            # Prioritize: 1) PENDING (never scanned), 2) FAILED/RETRY_SCHEDULED, 3) oldest lastScannedAt
-            from sqlalchemy import case
-            prio = case(
-                (GeoDistrict.scanStatus == "PENDING", 0),
-                (GeoDistrict.scanStatus.in_(["FAILED", "RETRY_SCHEDULED", "SOURCE_FAILURE"]), 1),
-                else_=2,
-            )
+            # Old failures must not monopolize every batch.
             districts = (
                 db.query(GeoDistrict)
                 .filter(GeoDistrict.isActive == True)  # noqa: E712
-                .order_by(prio.asc(), GeoDistrict.lastScannedAt.asc().nullsfirst())
+                .order_by(GeoDistrict.lastScannedAt.asc().nullsfirst(), GeoDistrict.id)
                 .limit(district_batch_limit)
                 .all()
             )
@@ -786,7 +789,7 @@ async def run_discovery_cycle(
             db.commit()
 
             try:
-                queries = build_district_queries(dist, state_obj, max_queries=max_queries_per_district)
+                queries = build_district_queries(dist, state_obj, max_queries=1 if scheduled else max_queries_per_district)
                 found_for_dist = 0
                 for q_spec in queries:
                     # Save/update DiscoveryQuery record
@@ -820,7 +823,7 @@ async def run_discovery_cycle(
                             language_hint=q_spec["language"],
                         )
                     dq.hitCount = (dq.hitCount or 0) + len(items)
-                    for item in items[:2]:
+                    for item in items[:1 if scheduled else 2]:
                         outcome = await process_discovered_item(db, run, item, None, dist, state_obj)
                         if outcome in {"DRAFT_CREATED", "NEEDS_VERIFICATION"}:
                             found_for_dist += 1
@@ -852,7 +855,15 @@ async def run_discovery_cycle(
         run.completedAt = datetime.now(timezone.utc)
         db.commit()
 
+        worldwide = None
+        if run_type.startswith("SCHEDULED") and not is_collection_paused():
+            try:
+                worldwide = await run_worldwide_validation_cycle(max_sources=6, ingest_drafts=True)
+            except Exception as exc:
+                worldwide = {"status": "FAILED", "error": type(exc).__name__}
+
         return {
+            "worldwide": worldwide,
             "status": run.status,
             "runId": run.id,
             "totalStates": run.totalStates,
@@ -866,6 +877,10 @@ async def run_discovery_cycle(
         }
     except Exception as exc:
         db.rollback()
+        if "run" in locals() and run.id:
+            run.status = "FAILED"
+            run.completedAt = datetime.now(timezone.utc)
+            db.commit()
         return {"status": "FAILED", "error": str(exc)}
     finally:
         settings.openai_enabled = orig_cost_ai_flag
@@ -905,12 +920,14 @@ async def run_worldwide_validation_cycle(
     try:
         if db.query(GeoCountry).count() == 0:
             seed_worldwide_countries(db)
-        seed_worldwide_sources(db)
+        if db.query(WorldwideNewsSource).first() is None:
+            seed_worldwide_sources(db)
 
         sources = (
             db.query(WorldwideNewsSource)
             .filter(WorldwideNewsSource.isEnabled == True)  # noqa: E712
-            .order_by(WorldwideNewsSource.lastSuccessAt.asc().nullsfirst())
+            .filter((WorldwideNewsSource.cooldownUntil == None) | (WorldwideNewsSource.cooldownUntil <= datetime.now(timezone.utc)))
+            .order_by(WorldwideNewsSource.lastPolledAt.asc().nullsfirst(), WorldwideNewsSource.id)
             .limit(max_sources)
             .all()
         )
@@ -1032,7 +1049,7 @@ async def run_worldwide_validation_cycle(
 
                 source_reports.append({
                     "name": src.name,
-                    "country": country_obj.iso2 if country_obj else "GL",
+                    "country": country_obj.iso2 if country_obj else "ZZ",
                     "status": "HEALTHY",
                     "httpStatus": http_st,
                     "entries": src.feedItemCount,
@@ -1051,7 +1068,7 @@ async def run_worldwide_validation_cycle(
                     country_outcomes[c_key]["invalid_feed"] += 1
                 source_reports.append({
                     "name": src.name,
-                    "country": country_obj.iso2 if country_obj else "GL",
+                    "country": country_obj.iso2 if country_obj else "ZZ",
                     "status": "INVALID_FEED",
                     "httpStatus": http_st,
                     "entries": 0,
@@ -1073,7 +1090,7 @@ async def run_worldwide_validation_cycle(
                     country_outcomes[c_key]["failed"] += 1
                 source_reports.append({
                     "name": src.name,
-                    "country": country_obj.iso2 if country_obj else "GL",
+                    "country": country_obj.iso2 if country_obj else "ZZ",
                     "status": src.healthStatus,
                     "httpStatus": http_st,
                     "entries": 0,

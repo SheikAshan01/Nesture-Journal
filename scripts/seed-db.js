@@ -82,11 +82,15 @@ async function main() {
   }
 
   // 2. Users
-  const passwordHash = await bcrypt.hash('AdminPassword@2026!', 10);
-
+  const password = process.env.SEED_ADMIN_PASSWORD;
+  const existingAdmin = await prisma.user.findUnique({where:{email:'admin@nesturejournal.com'}});
+  if (!existingAdmin && (!password || password.length < 14 || Buffer.byteLength(password) > 72)) {
+    throw new Error('Set SEED_ADMIN_PASSWORD to a unique password (14+ characters, max 72 bytes) before first setup.');
+  }
+  const passwordHash = existingAdmin?.passwordHash || await bcrypt.hash(password, 12);
   const superAdmin = await prisma.user.upsert({
     where: { email: 'admin@nesturejournal.com' },
-    update: { passwordHash },
+    update: {},
     create: {
       name: 'Editorial Director',
       email: 'admin@nesturejournal.com',
@@ -97,11 +101,12 @@ async function main() {
 
   const editorUser = await prisma.user.upsert({
     where: { email: 'editor@nesturejournal.com' },
-    update: { passwordHash },
+    update: {},
     create: {
       name: 'Priya Sharma',
       email: 'editor@nesturejournal.com',
-      passwordHash,
+      passwordHash: await bcrypt.hash(require('crypto').randomBytes(32).toString('hex'), 12),
+      isActive: false,
       roleId: editorRole.id,
     },
   });
@@ -751,7 +756,6 @@ This analytical briefing evaluates inflation-adjusted capital appreciation curve
   }
 
   console.log('[Seed] Seeding completed successfully!');
-  console.log('[Seed] Super Admin credentials: admin@nesturejournal.com / AdminPassword@2026!');
 }
 
 main()

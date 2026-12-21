@@ -77,7 +77,7 @@ const ADMIN_MODULES: AdminModuleItem[] = [
   },
   {
     label: 'Pending Drafts',
-    description: 'Collected stories waiting for your approval',
+    description: 'Collected stories and saved drafts',
     href: '/admin/articles?status=UNPUBLISHED',
     icon: Layers,
     group: 'editorial',
@@ -100,10 +100,11 @@ const ADMIN_MODULES: AdminModuleItem[] = [
     keywords: ['trash', 'deleted', 'restore', 'remove', 'bin'],
   },
 
+  {label:'Audience & inbox',description:'Subscribers, mail delivery and contact enquiries',href:'/admin/audience',icon:Sparkles,group:'growth',keywords:['newsletter','contact']},
   // Group 2: Sources & Growth
   {
     label: 'Auto Collector & AI',
-    description: '5-minute news collector & $0 smart rewriter',
+    description: 'Daily news collection',
     href: '/admin/ai-intelligence',
     icon: Sparkles,
     group: 'growth',
@@ -768,7 +769,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
                           {liveSummary ? `${liveSummary.draftArticles.toLocaleString('en-IN')} Pending Drafts` : 'Pending Drafts Queue'}
                         </div>
                         <div className="text-[11px] text-slate-500 mt-0.5">
-                          Ready for review &amp; 1-click publication.
+                          View unpublished articles.
                         </div>
                       </div>
                     </Link>
@@ -798,7 +799,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
                           {liveSummary ? `${liveSummary.districtsCovered.toLocaleString('en-IN')} Districts Covered` : '802 Districts Covered'}
                         </div>
                         <div className="text-[11px] text-slate-500 mt-0.5">
-                          5-minute Auto Collector running at $0.00 AI cost.
+                          Collection scheduled every 10 minutes.
                         </div>
                       </div>
                     </Link>

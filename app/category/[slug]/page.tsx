@@ -11,19 +11,19 @@ import type { Metadata } from 'next';
 import { getSiteUrl } from '@/lib/seo/site-url';
 
 interface CategoryPageProps {
-  params: { slug: string };
-  searchParams?: {
+  params: Promise<{ slug: string }>;
+  searchParams?: Promise<{
     country?: string;
     state?: string;
     district?: string;
     q?: string;
     page?: string;
-  };
+  }>;
 }
 
 export async function generateMetadata({ params, searchParams }: CategoryPageProps): Promise<Metadata> {
   const category = await prisma.category.findUnique({
-    where: { slug: params.slug },
+    where: { slug: (await params).slug },
   });
 
   if (!category) {
@@ -31,7 +31,7 @@ export async function generateMetadata({ params, searchParams }: CategoryPagePro
   }
 
   const siteUrl = getSiteUrl();
-  const locParts = [searchParams?.district, searchParams?.state, searchParams?.country].filter(Boolean);
+  const locParts = [(await searchParams)?.district, (await searchParams)?.state, (await searchParams)?.country].filter(Boolean);
   const locSuffix = locParts.length > 0 ? ` — ${locParts.join(', ')}` : '';
   const baseTitle = (category.seoTitle || `${category.name} Real Estate News & Market Trends`).trim();
   const withLoc = locSuffix ? `${baseTitle.replace(/\s*\|\s*Nesture Journal$/i, '')}${locSuffix}` : baseTitle;
@@ -67,7 +67,7 @@ export const revalidate = 0;
 
 export default async function CategoryPage({ params, searchParams }: CategoryPageProps) {
   const category = await prisma.category.findUnique({
-    where: { slug: params.slug },
+    where: { slug: (await params).slug },
     include: { subcategories: true },
   });
 
@@ -76,11 +76,11 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
   }
 
   const basePath = `/category/${category.slug}`;
-  const countryFilter = (searchParams?.country || '').trim().toUpperCase();
-  const stateFilter = (searchParams?.state || '').trim();
-  const districtFilter = (searchParams?.district || '').trim();
-  const qFilter = (searchParams?.q || '').trim();
-  const page = Math.max(1, parseInt(searchParams?.page || '1', 10) || 1);
+  const countryFilter = ((await searchParams)?.country || '').trim().toUpperCase();
+  const stateFilter = ((await searchParams)?.state || '').trim();
+  const districtFilter = ((await searchParams)?.district || '').trim();
+  const qFilter = ((await searchParams)?.q || '').trim();
+  const page = Math.max(1, parseInt((await searchParams)?.page || '1', 10) || 1);
   const limit = 18;
   const skip = (page - 1) * limit;
 
@@ -150,7 +150,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
     countryNameMap.set(gc.iso2.toUpperCase(), gc.name.split(',')[0].trim());
   }
   countryNameMap.set('IN', 'India');
-  countryNameMap.set('GL', 'Global Markets');
+  countryNameMap.set('ZZ', 'Global Markets');
 
   // Build cascading Country -> State -> District hierarchy scoped to published stories in this category
   const countsMap = new Map<

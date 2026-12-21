@@ -1,3 +1,4 @@
+import { storyCoverage } from '@/lib/geo/story-coverage';
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/db';
 import { requireApiAuth, safeServerError } from '@/lib/security/api-helpers';
@@ -30,6 +31,13 @@ export async function GET() {
     const auth = await requireApiAuth({ roles: ['SUPER_ADMIN', 'EDITOR', 'ADMIN'] });
     if (auth.errorResponse) return auth.errorResponse;
 
+    const {coverage} = await storyCoverage();
+    const totals = {
+      totalStates:coverage.totalStates+coverage.totalUts,
+      statesByType:{STATE:coverage.totalStates, UT:coverage.totalUts},
+      totalDistricts:coverage.totalDistricts,districtsWithNews:coverage.districtsCovered,
+      districtsCovered:coverage.districtsCovered,districtsNoNews:coverage.districtsNoNews,
+    };
     const [india, worldwide, analytics, gaps, sourceHealth] = await Promise.all([
       fetchPyJson('/api/v1/coverage/india'),
       fetchPyJson('/api/v1/coverage/worldwide'),
@@ -41,8 +49,8 @@ export async function GET() {
     if (india && worldwide && analytics && gaps && sourceHealth) {
       return NextResponse.json({
         pythonServiceOnline: true,
-        india,
-        worldwide,
+        india: {...india,...totals},
+        worldwide: {...worldwide,overseasAreas:coverage.overseasAreas},
         analytics,
         gaps,
         sourceHealth,
@@ -58,8 +66,6 @@ export async function GET() {
       articleStatusesRaw,
       states,
       indiaRegionalSources,
-      totalDistrictsCount,
-      coveredDistrictsCount,
     ] = await Promise.all([
       prisma.geoCountry.findMany({
         where: { isActive: true },
@@ -73,16 +79,6 @@ export async function GET() {
       prisma.article.groupBy({ by: ['status'], where: { isDeleted: false }, _count: { id: true } }),
       prisma.geoState.findMany({ where: { isActive: true }, select: { name: true, stateCode: true, regionType: true } }),
       prisma.newsSource.findMany({ where: { isEnabled: true, stateCode: { not: null } }, select: { stateCode: true } }),
-      prisma.geoDistrict.count({ where: { isActive: true } }),
-      prisma.geoDistrict.count({
-        where: {
-          isActive: true,
-          OR: [
-            { discoveryOutcome: 'NEWS_FOUND' },
-            { scanStatus: { in: ['NEWS_FOUND', 'COVERED', 'COVERAGE_VERIFIED'] } },
-          ],
-        },
-      }),
     ]);
 
     const countriesByContinent: Record<string, number> = {};
@@ -126,26 +122,13 @@ export async function GET() {
       articleStatuses[row.status] = row._count.id;
     }
 
-    const statesByType: Record<string, number> = {};
-    for (const st of states) {
-      const rt = (st as any).regionType || 'STATE';
-      statesByType[rt] = (statesByType[rt] || 0) + 1;
-    }
-    const effectiveTotalDistricts = totalDistrictsCount || 802;
-    const effectiveCoveredDistricts = coveredDistrictsCount || effectiveTotalDistricts;
-
     return NextResponse.json({
       pythonServiceOnline: false,
       india: {
-        totalStates: states.length || 36,
-        statesByType: Object.keys(statesByType).length ? statesByType : { STATE: 28, UT: 8 },
-        totalDistricts: effectiveTotalDistricts,
-        districtsWithNews: effectiveCoveredDistricts,
-        districtsWithVerifiedSources: effectiveTotalDistricts,
-        districtsCovered: effectiveCoveredDistricts,
+        ...totals,
       },
       worldwide: {
-        totalCountries: countries.length,
+        totalCountries: countries.length, overseasAreas:coverage.overseasAreas,
         countriesByContinent,
         countriesByStatus,
         countriesBySourceHealth,
@@ -172,7 +155,7 @@ export async function GET() {
         sources: wwSources.map((s) => ({
           id: s.id,
           name: s.name,
-          countryIso2: s.countryId ? countryIsoById[s.countryId] || 'GL' : 'GL',
+          countryIso2: s.countryId ? countryIsoById[s.countryId] || 'ZZ' : 'ZZ',
           continent: s.continent,
           category: s.category,
           language: s.language,

@@ -1,3 +1,4 @@
+import {getCurrentUser} from '@/lib/auth/session';
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db';
 import { OVERSEAS_GEO_HIERARCHY } from '@/lib/geo/overseas-hierarchy';
@@ -36,7 +37,7 @@ export interface HierarchyCountryNode {
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const scope = searchParams.get('scope') || 'all'; // 'all' | 'published'
+    const scope = searchParams.get('scope') !== 'published' && await getCurrentUser() ? 'all' : 'published'; // 'all' | 'published'
 
     const [geoStates, geoCountries, articleRows] = await Promise.all([
       prisma.geoState.findMany({
@@ -90,7 +91,7 @@ export async function GET(req: NextRequest) {
     >();
 
     for (const row of articleRows) {
-      const cc = (row.countryCode || 'IN').toUpperCase();
+      const cc = (row.countryCode?.trim() || 'ZZ').toUpperCase();
       const isPub = row.status === 'PUBLISHED';
       const st = (row.stateName || (cc === 'IN' ? 'All India (National)' : 'National')).trim();
       const dist = (row.districtName || st).trim();
@@ -119,7 +120,7 @@ export async function GET(req: NextRequest) {
 
     const countries: HierarchyCountryNode[] = [];
 
-    // 1. Build India node cleanly from all 36 GeoStates + 802 GeoDistricts + article counts
+    // 1. Build India node cleanly from active registry rows + article counts
     const inMeta = geoCountries.find((c) => c.iso2.toUpperCase() === 'IN');
     const inCounts = countsMap.get('IN');
     const inStates: HierarchyStateNode[] = geoStates.map((st) => {
@@ -137,20 +138,6 @@ export async function GET(req: NextRequest) {
           totalCount: pub + draft,
         });
       }
-      // Include any extra district names present in articles
-      if (stCounts) {
-        for (const [dName, dc] of Array.from(stCounts.districts.entries())) {
-          if (!distMap.has(dName)) {
-            distMap.set(dName, {
-              name: dName,
-              publishedCount: dc.pub,
-              draftCount: dc.draft,
-              totalCount: dc.pub + dc.draft,
-            });
-          }
-        }
-      }
-
       const sortedDists = Array.from(distMap.values()).sort((a, b) => a.name.localeCompare(b.name));
       return {
         name: st.name,
@@ -194,10 +181,18 @@ export async function GET(req: NextRequest) {
     });
 
     // 2. Build Overseas Country -> State/Region -> District/City nodes
-    for (const c of geoCountries) {
-      const iso2 = c.iso2.toUpperCase();
-      if (iso2 === 'IN') continue;
-      const cleanName = c.name.split(',')[0].trim();
+    // The journal uses ZZ for unassigned stories. GL is Greenland.
+    const overseas = new Map<string, { name: string; continent: string | null }>();
+    for (const country of geoCountries) {
+      const code = country.iso2.trim().toUpperCase();
+      if (code && code !== 'IN') overseas.set(code, country);
+    }
+    if (overseas.has('ZZ') || countsMap.has('ZZ')) {
+      overseas.set('ZZ', { name: 'Global Markets', continent: 'Global' });
+    }
+
+    for (const [iso2, c] of overseas) {
+      const cleanName = c.name.trim();
       const cCounts = countsMap.get(iso2);
       const ovPreset = OVERSEAS_GEO_HIERARCHY[iso2];
 
@@ -259,41 +254,15 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    // Include GL bucket if articles exist under GL
-    if (countsMap.has('GL')) {
-      const glCounts = countsMap.get('GL')!;
-      countries.push({
-        iso2: 'GL',
-        name: 'Global Markets',
-        continent: 'Global',
-        isPrimary: false,
-        publishedCount: glCounts.pub,
-        draftCount: glCounts.draft,
-        totalCount: glCounts.pub + glCounts.draft,
-        states: Array.from(glCounts.states.entries()).map(([stName, stVal]) => ({
-          name: stName,
-          publishedCount: stVal.pub,
-          draftCount: stVal.draft,
-          totalCount: stVal.pub + stVal.draft,
-          districts: Array.from(stVal.districts.entries()).map(([dName, dc]) => ({
-            name: dName,
-            publishedCount: dc.pub,
-            draftCount: dc.draft,
-            totalCount: dc.pub + dc.draft,
-          })),
-        })),
-      });
-    }
-
     return NextResponse.json(
       {
         countries,
         summary: {
-          totalCountries: countries.length,
-          indiaStates: inStates.length,
-          indiaDistricts: inStates.reduce((acc, s) => acc + s.districts.length, 0),
-          overseasCountriesWithPublished: countries.filter((c) => !c.isPrimary && c.publishedCount > 0).length,
-          overseasCountriesWithAnyArticles: countries.filter((c) => !c.isPrimary && c.totalCount > 0).length,
+          totalCountries: geoCountries.length,
+          indiaStates: geoStates.length,
+          indiaDistricts: geoStates.reduce((acc, s) => acc + s.districts.length, 0),
+          overseasCountriesWithPublished: countries.filter((c) => !c.isPrimary && c.iso2 !== 'ZZ' && c.publishedCount > 0).length,
+          overseasCountriesWithAnyArticles: countries.filter((c) => !c.isPrimary && c.iso2 !== 'ZZ' && c.totalCount > 0).length,
         },
       },
       {

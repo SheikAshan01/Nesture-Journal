@@ -8,13 +8,13 @@ const AI_ENGINE_API_KEY = process.env.AI_ENGINE_API_KEY || '';
 
 export async function POST(
   _req: NextRequest,
-  context: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
   try {
     const auth = await requireApiAuth({ permission: ['settings:manage', 'article:create'] });
     if (auth.errorResponse) return auth.errorResponse;
 
-    const districtId = String(context.params.id || '').trim();
+    const districtId = String((await context.params).id || '').trim();
     if (!districtId || districtId.length > 100) {
       return NextResponse.json({ error: 'Invalid district ID' }, { status: 400 });
     }

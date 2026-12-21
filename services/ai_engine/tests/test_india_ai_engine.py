@@ -290,7 +290,8 @@ def test_fastapi_health_and_auth():
     client = TestClient(app)
     res = client.get("/health")
     assert res.status_code == 200
-    assert res.json()["phase"] == "PHASE_1_INDIA_ONLY"
+    assert res.json()["phase"] == "INDIA_AND_WORLDWIDE"
+    assert res.json()["intervalSeconds"] == 600
 
     # Protected endpoint requires x-api-key
     unauth = client.get("/api/v1/monitoring/summary")
@@ -903,3 +904,27 @@ def test_html_stripped_fact_checker_and_image_rights_classifier():
         "RIGHTS_APPROVED",
         "VERIFIED_PUBLISHER_OR_OPEN",
     )
+
+def test_scheduled_run_queues_once_and_respects_pause():
+    from unittest.mock import AsyncMock, patch
+    client = TestClient(app)
+    headers = {"x-api-key": get_settings().ai_engine_api_key}
+    endpoint = "/api/v1/scrape/run?run_type=SCHEDULED"
+    with patch("app.main.run_discovery_cycle", new_callable=AsyncMock) as run:
+        with patch("app.main.is_collection_paused", return_value=True):
+            assert client.post(endpoint, headers=headers).json()["status"] == "PAUSED"
+            run.assert_not_awaited()
+        with patch("app.main.is_collection_paused", return_value=False):
+            assert client.post(endpoint, headers=headers).json()["status"] == "QUEUED"
+            run.assert_awaited_once_with(run_type="SCHEDULED", district_batch_limit=12, use_ai=False)
+
+def test_macro_story_cannot_inherit_search_district(db_session):
+    from app.intelligence.pipeline import verify_india_location_with_evidence
+    seed_india_geography(db_session)
+    district = db_session.query(GeoDistrict).filter_by(name="Chennai").one()
+    state = db_session.query(GeoState).filter_by(id=district.stateId).one()
+    result = verify_india_location_with_evidence(
+        "India housing market expands nationwide", "", db_session, district, state
+    )
+    assert result[:3] == (None, None, None)
+    assert result[4] is None

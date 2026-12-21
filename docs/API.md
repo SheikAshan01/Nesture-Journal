@@ -10,7 +10,7 @@ All endpoints are self-owned, internal Next.js Route Handlers. Zero external API
 - **Description**: Authenticates staff user, applies sliding-window IP rate limiting, sets HTTP-only cookie, and logs audit record.
 - **Request Body**:
   ```json
-  { "email": "admin@nesturejournal.com", "password": "AdminPassword@2026!" }
+  { "email": "admin@nesturejournal.com", "password": "<your private setup password>" }
   ```
 - **Responses**:
   - `200 OK`: `{ "success": true, "user": { ... } }`

@@ -1,3 +1,4 @@
+import {checkSavedDraft} from '@/lib/draft-checks';
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
@@ -58,7 +59,7 @@ function slugify(value: string): string {
 
 export async function POST(req: NextRequest) {
   try {
-    const expectedSecret = process.env.INTERNAL_API_SECRET || 'nesture-internal-ai-secret-2026';
+    const expectedSecret = process.env.INTERNAL_API_SECRET || '';
     const providedSecret = req.headers.get('x-internal-secret') || '';
     if (!timingSafeEqualStr(providedSecret, expectedSecret)) {
       return NextResponse.json({ error: 'Unauthorized internal request.' }, { status: 401 });
@@ -277,6 +278,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    await checkSavedDraft(article);
     await logAuditEvent({
       userId: null,
       action: 'AI_DRAFT_INGESTED',

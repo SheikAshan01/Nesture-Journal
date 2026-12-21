@@ -278,7 +278,7 @@ def test_coverage_endpoints_with_testclient(db_session):
         assert len(ww["sources"]) == len(WORLDWIDE_SOURCES)
 
         ind = client.get("/api/v1/coverage/india").json()
-        assert ind["totalDistricts"] == 802
+        assert ind["totalDistricts"] == 790
         assert ind["totalStates"] == 36
         assert ind["lgdSnapshot"] is not None
     finally:
@@ -297,15 +297,15 @@ def test_circuit_breaker_constant_and_source_health(db_session):
     assert sh.consecutiveFailures == CIRCUIT_BREAKER_THRESHOLD
 
 
-def test_lgd_802_sync_and_diff_logging(db_session):
+def test_lgd_790_sync_and_diff_logging(db_session):
     diff = seed_india_geography(db_session, include_diff=True)
     assert diff["states"] == 36
-    assert diff["districts"] == 802
-    assert diff["snapshotObservedOn"] == "2026-11-28"
-    assert db_session.query(GeoDistrict).filter(GeoDistrict.isActive == True).count() == 802  # noqa: E712
+    assert diff["districts"] == 790
+    assert diff["snapshotObservedOn"] == "2026-12-08"
+    assert db_session.query(GeoDistrict).filter(GeoDistrict.isActive == True).count() == 790  # noqa: E712
     log = db_session.query(GeoImportLog).filter(GeoImportLog.importType == "LGD_SYNC").first()
     assert log is not None
-    assert log.districtsAdded == 802
+    assert log.districtsAdded == 790
 
 
 def test_atom_feed_parsing_and_empty_http_200_detection():

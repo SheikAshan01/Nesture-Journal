@@ -1,3 +1,5 @@
+import {checkSavedDraft} from '@/lib/draft-checks';
+import {validEditorialInput} from '@/lib/editorial';
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import prisma from '@/lib/db';
@@ -11,10 +13,10 @@ import { getClientIp } from '@/lib/security/rate-limit';
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = params;
+    const { id } = await params;
     const article = await prisma.article.findFirst({
       where: {
         OR: [{ id }, { slug: id }],
@@ -40,7 +42,7 @@ export async function GET(
       }
     }
 
-    return NextResponse.json({ article });
+    return NextResponse.json({ article },{headers:{'Cache-Control':'private, no-store'}});
   } catch (error) {
     console.error('Fetch article by id error:', error);
     return safeServerError('Failed to retrieve article');
@@ -49,7 +51,7 @@ export async function GET(
 
 export async function PUT(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const user = await getCurrentUser();
@@ -61,7 +63,7 @@ export async function PUT(
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
-    const { id } = params;
+    const { id } = await params;
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== 'object') {
       return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
@@ -91,6 +93,10 @@ export async function PUT(
       return NextResponse.json({ error: 'Article not found' }, { status: 404 });
     }
 
+    if (!validEditorialInput(body.status,body.originalLanguage,body.scheduledFor) ||
+        (['PUBLISHED','SCHEDULED'].includes(body.status) && (existing.isDeleted || existing.relevanceStatus === 'IRRELEVANT')))
+      return NextResponse.json({error:'Check eligibility, language and future publish time'},{status:400});
+    const schedule = body.status==='SCHEDULED' ? {scheduledFor:new Date(body.scheduledFor),status:'PENDING'} : null;
     const sanitizedContent =
       body.content !== undefined ? sanitizeEditorialHtml(String(body.content)) : existing.content;
     const readingTime = body.content !== undefined ? calculateReadingTime(sanitizedContent) : existing.readingTime;
@@ -135,12 +141,9 @@ export async function PUT(
             : existing.continent,
         stateName: body.stateName !== undefined ? (body.stateName ? body.stateName.toString().trim() : null) : existing.stateName,
         districtName: body.districtName !== undefined ? (body.districtName ? body.districtName.toString().trim() : null) : existing.districtName,
-        editorialReadiness:
-          body.status === 'PUBLISHED'
-            ? 'PUBLISHED'
-            : body.editorialReadiness !== undefined
-            ? body.editorialReadiness
-            : existing.editorialReadiness,
+        editorialReadiness: body.status==='PUBLISHED' ? 'PUBLISHED' : 'NEEDS_EDITORIAL_REVIEW',
+        originalLanguage:body.originalLanguage,
+        scheduledPost:schedule ? {upsert:{create:schedule,update:schedule}} : body.status && existing.status==='SCHEDULED' ? {delete:true} : undefined,
         status: body.status || existing.status,
         readingTime,
         publicationDate,
@@ -167,6 +170,7 @@ export async function PUT(
       }
     }
 
+    await checkSavedDraft(updated);
     await logAuditEvent({
       userId: user.id,
       action: 'ARTICLE_UPDATE',
@@ -195,7 +199,7 @@ export async function PUT(
 
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const user = await getCurrentUser();
@@ -207,13 +211,13 @@ export async function DELETE(
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
-    const { id } = params;
+    const { id } = await params;
     const existing = await prisma.article.findUnique({ where: { id } });
     if (!existing) {
       return NextResponse.json({ error: 'Article not found' }, { status: 404 });
     }
 
-    await prisma.article.delete({ where: { id } });
+    await prisma.article.update({where:{id}, data:{isDeleted:true,status:'DRAFT',publicationDate:null,editorialReadiness:'NEEDS_EDITORIAL_REVIEW'}});
 
     await logAuditEvent({
       userId: user.id,

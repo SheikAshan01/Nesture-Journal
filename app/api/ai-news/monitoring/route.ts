@@ -1,3 +1,4 @@
+import { storyCoverage } from '@/lib/geo/story-coverage';
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db';
 import { requireApiAuth, safeServerError } from '@/lib/security/api-helpers';
@@ -13,6 +14,7 @@ export async function GET(req: NextRequest) {
     if (auth.errorResponse) return auth.errorResponse;
 
     const { searchParams } = new URL(req.url);
+    const live = await storyCoverage(searchParams);
     const qs = new URLSearchParams();
     for (const key of ['state', 'district', 'language', 'category', 'min_importance', 'editorial_status', 'probe_ai']) {
       const val = searchParams.get(key);
@@ -33,26 +35,18 @@ export async function GET(req: NextRequest) {
       clearTimeout(timeout);
       if (res.ok) {
         const data = await res.json();
-        return NextResponse.json({ ...data, pythonServiceOnline: true });
+        return NextResponse.json({ ...data, ...live, pythonServiceOnline: true });
       }
     } catch {
       // Fall back to direct Prisma read if Python FastAPI is offline
     }
 
-    const stateFilter = searchParams.get('state') || undefined;
-    const districtFilter = searchParams.get('district') || undefined;
     const languageFilter = searchParams.get('language') || undefined;
     const minImportance = searchParams.get('min_importance')
       ? parseFloat(searchParams.get('min_importance')!)
       : undefined;
 
     const [
-      totalStates,
-      totalUts,
-      totalDistricts,
-      districtsNewsFound,
-      districtsNoNews,
-      districtsFailed,
       latestRun,
       recentRuns,
       newsDiscovered,
@@ -64,14 +58,7 @@ export async function GET(req: NextRequest) {
       draftsGenerated,
       verificationRequired,
       costAgg,
-      districtsRaw,
     ] = await Promise.all([
-      prisma.geoState.count({ where: { regionType: 'STATE', isActive: true } }),
-      prisma.geoState.count({ where: { regionType: 'UT', isActive: true } }),
-      prisma.geoDistrict.count({ where: { isActive: true } }),
-      prisma.geoDistrict.count({ where: { isActive: true, scanStatus: { in: ['NEWS_FOUND', 'COVERED'] } } }),
-      prisma.geoDistrict.count({ where: { isActive: true, scanStatus: 'NO_NEWS_FOUND' } }),
-      prisma.geoDistrict.count({ where: { scanStatus: { in: ['FAILED', 'RETRY_SCHEDULED', 'SOURCE_UNAVAILABLE'] } } }),
       prisma.scrapeRun.findFirst({ orderBy: { startedAt: 'desc' } }),
       prisma.scrapeRun.findMany({ orderBy: { startedAt: 'desc' }, take: 10 }),
       prisma.rawNewsItem.count({
@@ -88,23 +75,6 @@ export async function GET(req: NextRequest) {
       prisma.article.count({ where: { status: { in: ['DRAFT', 'PENDING_APPROVAL', 'SCHEDULED'] }, isDeleted: false } }),
       prisma.editorialGeneration.count({ where: { verificationStatus: 'NEEDS_VERIFICATION' } }),
       prisma.aIAnalysis.aggregate({ _sum: { estimatedCostUsd: true } }),
-      prisma.geoDistrict.findMany({
-        where: {
-          isActive: true,
-          state: {
-            isActive: true,
-            ...(stateFilter ? { name: { contains: stateFilter, mode: 'insensitive' } } : {}),
-          },
-          ...(districtFilter ? { name: { contains: districtFilter, mode: 'insensitive' } } : {}),
-        },
-        include: {
-          state: true,
-          queries: { select: { hitCount: true } },
-          _count: { select: { rawItems: true } },
-        },
-        orderBy: [{ state: { name: 'asc' } }, { name: 'asc' }],
-        take: 1000,
-      }),
     ]);
 
     const now = new Date();
@@ -199,14 +169,7 @@ export async function GET(req: NextRequest) {
           createdAt: u.createdAt.toISOString(),
         })),
       },
-      coverage: {
-        totalStates,
-        totalUts,
-        totalDistricts,
-        districtsNewsFound,
-        districtsNoNews,
-        districtsFailed,
-      },
+      ...live,
       metrics: {
         newsDiscovered,
         relevantSelected,
@@ -227,22 +190,6 @@ export async function GET(req: NextRequest) {
             aiProvider: latestRun.aiProvider,
           }
         : null,
-      districts: districtsRaw.map((d) => {
-        const hitSum = d.queries.reduce((acc, q) => acc + (q.hitCount || 0), 0);
-        return {
-          id: d.id,
-          name: d.name,
-          lgdCode: d.lgdCode,
-          stateName: d.state.name,
-          stateCode: d.state.stateCode,
-          scanStatus: d.scanStatus,
-          lastScannedAt: d.lastScannedAt ? d.lastScannedAt.toISOString() : null,
-          sourceCount: d.queries.length,
-          successfulDiscoveryCount: Math.max(hitSum, d._count.rawItems),
-          consecutiveFailures: d.consecutiveFailures,
-          lastError: d.lastError,
-        };
-      }),
       recentRuns: recentRuns.map((r) => ({
         id: r.id,
         runType: r.runType,

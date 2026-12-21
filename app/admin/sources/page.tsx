@@ -1,9 +1,9 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import Link from 'next/link';
-import AdminLayout from '@/components/admin/AdminLayout';
-import AdminModal from '@/components/admin/AdminModal';
+import React, { useState, useEffect, useCallback, useMemo } from "react";
+import Link from "next/link";
+import AdminLayout from "@/components/admin/AdminLayout";
+import AdminModal from "@/components/admin/AdminModal";
 import {
   Globe,
   ExternalLink,
@@ -18,22 +18,28 @@ import {
   ChevronRight,
   MapPin,
   RotateCcw,
-} from 'lucide-react';
+} from "lucide-react";
 
-type SourceRegionFilter = 'all' | 'india-national' | 'india-regional' | 'portals' | 'global';
+type SourceRegionFilter =
+  "property" | "all" | "india-national" | "india-regional" | "portals" | "global" | "pending";
+
+function hasNoEdition(provider: string) {
+  return provider.startsWith("GDELT") || provider === "Publisher RSS" || provider === "Publisher page";
+}
 
 function extractDomain(url?: string): string {
-  if (!url) return '';
+  if (!url) return "";
   try {
-    return new URL(url).hostname.replace(/^www\./i, '');
+    return new URL(url).hostname.replace(/^www\./i, "");
   } catch {
-    return '';
+    return "";
   }
 }
 
 export default function SourcesManagementPage() {
   const [sources, setSources] = useState<any[]>([]);
-  const [articles, setArticles] = useState<any[]>([]);
+  const [districts, setDistricts] = useState<number | null>(null);
+  const [filtered, setFiltered] = useState(0);
   const [totalSources, setTotalSources] = useState(0);
   const [enabledSources, setEnabledSources] = useState(0);
   const [page, setPage] = useState(1);
@@ -43,12 +49,19 @@ export default function SourcesManagementPage() {
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [scraping, setScraping] = useState(false);
-  const [searchInput, setSearchInput] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [regionFilter, setRegionFilter] = useState<SourceRegionFilter>('all');
-  const [countryFilter, setCountryFilter] = useState('');
-  const [stateFilter, setStateFilter] = useState('');
-  const [districtFilter, setDistrictFilter] = useState('');
+  const [searchInput, setSearchInput] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [regionFilter, setRegionFilter] = useState<SourceRegionFilter>("property");
+  const worldwide = regionFilter === "property";
+  const [editions, setEditions] = useState<string[]>([]);
+  const [providers, setProviders] = useState<Record<string, number>>({});
+  const [links, setLinks] = useState(0);
+  const [headlineSources, setHeadlineSources] = useState(0);
+  const [multipleSources, setMultipleSources] = useState(0);
+  const requestId = React.useRef(0);
+  const [countryFilter, setCountryFilter] = useState("");
+  const [stateFilter, setStateFilter] = useState("");
+  const [districtFilter, setDistrictFilter] = useState("headlines");
   const [geoFacets, setGeoFacets] = useState<{
     countries: string[];
     states: string[];
@@ -57,15 +70,18 @@ export default function SourcesManagementPage() {
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [formData, setFormData] = useState({
-    name: '',
-    url: '',
-    category: '',
-    description: '',
-    countryName: 'India',
-    stateName: '',
-    districtName: '',
+    name: "",
+    url: "",
+    category: "",
+    description: "",
+    countryName: "India",
+    stateName: "",
+    districtName: "",
   });
-  const [actionMsg, setActionMsg] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
+  const [actionMsg, setActionMsg] = useState<{
+    text: string;
+    type: "success" | "error";
+  } | null>(null);
 
   // Debounce search input
   useEffect(() => {
@@ -83,51 +99,84 @@ export default function SourcesManagementPage() {
       region = regionFilter,
       country = countryFilter,
       state = stateFilter,
-      district = districtFilter
+      district = districtFilter,
+      quiet = false,
     ) => {
-      setLoading(true);
+      const id = ++requestId.current;
+      if (!quiet) setLoading(true);
       try {
         const params = new URLSearchParams({
           page: String(targetPage),
-          limit: '48',
+          limit: "48",
         });
-        if (q) params.set('q', q);
-        if (region && region !== 'all') params.set('region', region);
-        if (country) params.set('country', country);
-        if (state) params.set('state', state);
-        if (district) params.set('district', district);
+        if (q) params.set("q", q);
+        if (region && region !== "all") params.set("region", region);
+        if (country) params.set(region === "property" ? "language" : "country", country);
+        if (state) params.set(region === "property" ? "edition" : "state", state);
+        if (district) params.set(region === "property" ? "provider" : "district", district);
 
-        const res = await fetch(`/api/sources?${params.toString()}`, { cache: 'no-store' });
+        const res = await fetch(`/api/sources?${params.toString()}`, {
+          cache: "no-store",
+        });
         const data = await res.json();
+        if (id !== requestId.current) return null;
+        if (!res.ok) throw Error(data.error || "Directory unavailable");
         if (data?.sources) {
+          setEditions(data.editions ?? []);
+          setLinks(data.storyLinks ?? 0);
+          setProviders(data.providers ?? {});
+          setHeadlineSources(data.headlineSources ?? 0);
+          setMultipleSources(data.multipleSources ?? 0);
           setSources(data.sources);
-          setArticles(data.articles || []);
+          setDistricts(data.totalDistricts);
+          setFiltered(data.filteredTotal);
           setTotalSources(data.totalSources ?? data.sources.length);
           setEnabledSources(
-            data.enabledSources ?? data.sources.filter((s: any) => s.isEnabled !== false).length
+            data.enabledSources ?? data.sources.filter((s: any) => s.isEnabled !== false).length,
           );
+          setPage(data.page ?? targetPage);
           setTotalPages(Math.max(1, data.totalPages ?? 1));
           if (data.regionCounts) setRegionCounts(data.regionCounts);
           if (data.geoFacets) setGeoFacets(data.geoFacets);
           return (data.totalSources ?? data.sources.length) as number;
         }
       } catch (e) {
-        console.error(e);
+        if (!quiet && id === requestId.current) {
+          setSources([]);
+          setActionMsg({
+            text: "Could not load the directory. Please refresh.",
+            type: "error",
+          });
+        }
       } finally {
-        setLoading(false);
+        if (id === requestId.current) setLoading(false);
       }
-      return 0;
+      return null;
     },
-    [page, debouncedSearch, regionFilter, countryFilter, stateFilter, districtFilter]
+    [page, debouncedSearch, regionFilter, countryFilter, stateFilter, districtFilter],
   );
 
   useEffect(() => {
     fetchSources(page, debouncedSearch, regionFilter, countryFilter, stateFilter, districtFilter);
   }, [page, debouncedSearch, regionFilter, countryFilter, stateFilter, districtFilter, fetchSources]);
 
+  // Refresh an open directory after background imports without clearing the current page.
+  useEffect(() => {
+    if (!worldwide) return;
+    const refresh = () => {
+      if (!document.hidden) void fetchSources(page, debouncedSearch, regionFilter, countryFilter, stateFilter, districtFilter, true);
+    };
+    const timer = window.setInterval(refresh, 600000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [worldwide, page, debouncedSearch, regionFilter, countryFilter, stateFilter, districtFilter, fetchSources]);
+
   const totalAttributedStories = useMemo(
     () => sources.reduce((sum, s) => sum + (s.articleCount ?? 0), 0),
-    [sources]
+    [sources],
   );
 
   const handleSyncAllSources = async () => {
@@ -135,12 +184,13 @@ export default function SourcesManagementPage() {
     setActionMsg(null);
     try {
       const count = await fetchSources(page, debouncedSearch, regionFilter);
+      if (count === null) return;
       setActionMsg({
-        text: `Synced ${count.toLocaleString('en-IN')} verified real estate news sources.`,
-        type: 'success',
+        text: `Loaded ${count.toLocaleString("en-IN")} directory entries.`,
+        type: "success",
       });
     } catch {
-      setActionMsg({ text: 'Failed to sync sources.', type: 'error' });
+      setActionMsg({ text: "Failed to sync sources.", type: "error" });
     } finally {
       setSyncing(false);
     }
@@ -150,19 +200,25 @@ export default function SourcesManagementPage() {
     setScraping(true);
     setActionMsg(null);
     try {
-      const res = await fetch('/api/sources/scrape', { method: 'POST' });
+      const res = await fetch("/api/sources/scrape", { method: "POST" });
       const data = await res.json();
       if (res.ok) {
         setActionMsg({
-          text: data.message || 'Latest news collected and sent to your Pending Drafts queue.',
-          type: 'success',
+          text: data.message || "Latest news collected and sent to your Pending Drafts queue.",
+          type: "success",
         });
         fetchSources(page, debouncedSearch, regionFilter);
       } else {
-        setActionMsg({ text: data.error || 'Collection failed.', type: 'error' });
+        setActionMsg({
+          text: data.error || "Collection failed.",
+          type: "error",
+        });
       }
     } catch {
-      setActionMsg({ text: 'Network error while running collector.', type: 'error' });
+      setActionMsg({
+        text: "Network error while running collector.",
+        type: "error",
+      });
     } finally {
       setScraping(false);
     }
@@ -171,31 +227,56 @@ export default function SourcesManagementPage() {
   const handleAddSource = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const res = await fetch('/api/sources', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/api/sources", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
       });
       const data = await res.json();
       if (!res.ok) {
-        setActionMsg({ text: data.error || 'Failed to add source.', type: 'error' });
+        setActionMsg({
+          text: data.error || "Failed to add source.",
+          type: "error",
+        });
         return;
       }
-      setActionMsg({ text: `Source "${formData.name}" added to your verified directory!`, type: 'success' });
+      setActionMsg({
+        text: `Source "${formData.name}" added to the directory.`,
+        type: "success",
+      });
       setShowAddModal(false);
       setFormData({
-        name: '',
-        url: '',
-        category: '',
-        description: '',
-        countryName: 'India',
-        stateName: '',
-        districtName: '',
+        name: "",
+        url: "",
+        category: "",
+        description: "",
+        countryName: "India",
+        stateName: "",
+        districtName: "",
       });
-      fetchSources(1, debouncedSearch, regionFilter, countryFilter, stateFilter, districtFilter);
+      setPage(1);
+      setSearchInput("");
+      setDebouncedSearch("");
+      setCountryFilter("");
+      setStateFilter("");
+      setDistrictFilter("");
+      setRegionFilter("pending");
+      if (
+        regionFilter === "pending" &&
+        page === 1 &&
+        !debouncedSearch &&
+        !countryFilter &&
+        !stateFilter &&
+        !districtFilter
+      ) {
+        await fetchSources(1, "", "pending", "", "", "");
+      }
     } catch (e) {
       console.error(e);
-      setActionMsg({ text: 'Network error while adding source.', type: 'error' });
+      setActionMsg({
+        text: "Network error while adding source.",
+        type: "error",
+      });
     }
   };
 
@@ -208,18 +289,24 @@ export default function SourcesManagementPage() {
             <div className="flex flex-wrap items-center gap-2 mb-2">
               <span className="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                 <ShieldCheck size={11} />
-                <span>Verified Real Websites • Zero XML/RSS Links</span>
+                <span>Publisher directory</span>
               </span>
               <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-[#1877F2] border border-blue-200">
                 <FileText size={11} />
-                <span>{enabledSources.toLocaleString('en-IN')} Active Publishers</span>
+                <span>
+                  {worldwide
+                    ? "Worldwide · Last 365 days"
+                    : enabledSources.toLocaleString("en-IN") + " enabled entries"}
+                </span>
               </span>
             </div>
             <h1 className="font-serif font-extrabold text-2xl sm:text-3xl text-slate-900 tracking-tight">
               News Sources &amp; Publisher Websites
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 mt-1">
-              Real Verified Websites &amp; Publisher Desks — every &quot;Visit Website&quot; link opens the real publisher site.
+              {worldwide
+                ? "Each domain appears once. Check the linked stories for original reporting. Feed editions describe the news feed. Publisher ownership is unverified."
+                : "Local article links are matched by domain."}
             </p>
           </div>
 
@@ -230,8 +317,8 @@ export default function SourcesManagementPage() {
               disabled={syncing || loading}
               className="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold rounded-xl transition disabled:opacity-60"
             >
-              <RefreshCw size={13} className={syncing || loading ? 'animate-spin' : ''} />
-              <span>{syncing ? 'Syncing...' : 'Sync All Sources'}</span>
+              <RefreshCw size={13} className={syncing || loading ? "animate-spin" : ""} />
+              <span>{syncing ? "Syncing..." : "Refresh directory"}</span>
             </button>
             <button
               type="button"
@@ -239,8 +326,8 @@ export default function SourcesManagementPage() {
               disabled={scraping}
               className="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-[#008F5A] hover:bg-[#006B45] text-white text-xs font-bold rounded-xl shadow-xs transition btn-press disabled:opacity-60"
             >
-              <Sparkles size={14} className={scraping ? 'animate-spin' : ''} />
-              <span>{scraping ? 'Collecting...' : 'Collect Latest News'}</span>
+              <Sparkles size={14} className={scraping ? "animate-spin" : ""} />
+              <span>{scraping ? "Collecting..." : "Collect Latest News"}</span>
             </button>
             <button
               type="button"
@@ -257,9 +344,9 @@ export default function SourcesManagementPage() {
         {actionMsg && (
           <div
             className={`p-3.5 rounded-xl text-xs font-bold flex items-center justify-between animate-fade-in ${
-              actionMsg.type === 'success'
-                ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                : 'bg-rose-50 text-rose-800 border border-rose-200'
+              actionMsg.type === "success"
+                ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                : "bg-rose-50 text-rose-800 border border-rose-200"
             }`}
           >
             <span>{actionMsg.text}</span>
@@ -273,24 +360,32 @@ export default function SourcesManagementPage() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs">
             <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-              Total Verified Sources
+              {worldwide ? "Domains with property headlines" : "Directory entries"}
             </div>
             <div className="text-3xl font-extrabold text-[#1C1E21] mt-1.5 font-serif">
-              {totalSources.toLocaleString('en-IN')}
+              {(worldwide ? headlineSources : totalSources).toLocaleString("en-IN")}
             </div>
             <p className="text-[11px] text-slate-500 mt-1">
-              {enabledSources.toLocaleString('en-IN')} active feeds monitored
+              {worldwide
+                ? headlineSources >= 10000
+                  ? "Goal of 10,000 domains reached"
+                  : `Goal 10,000 · ${(10000 - headlineSources).toLocaleString("en-IN")} remaining`
+                : enabledSources.toLocaleString("en-IN") + " enabled entries"}
             </p>
           </div>
 
           <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs">
             <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-              Attributed Stories (Page)
+              {worldwide ? "Headline and URL matches" : "Attributed stories (page)"}
             </div>
             <div className="text-3xl font-extrabold text-[#008F5A] mt-1.5 font-serif">
-              {(totalAttributedStories || articles.length).toLocaleString('en-IN')}
+              {(worldwide ? links : totalAttributedStories).toLocaleString("en-IN")}
             </div>
-            <p className="text-[11px] text-slate-500 mt-1">Every story links cleanly to its original publisher</p>
+            <p className="text-[11px] text-slate-500 mt-1">
+              {worldwide
+                ? "Matches can include syndicated stories"
+                : "Non-archived articles linked by domain"}
+            </p>
           </div>
 
           <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs">
@@ -298,7 +393,7 @@ export default function SourcesManagementPage() {
               Pan-India &amp; Global Reach
             </div>
             <div className="text-3xl font-extrabold text-[#1877F2] mt-1.5 font-serif">
-              802 Districts
+              {districts ?? "—"} Districts
             </div>
             <p className="text-[11px] text-slate-500 mt-1">
               <Link href="/admin/ai-intelligence" className="text-[#1877F2] font-bold hover:underline">
@@ -308,17 +403,47 @@ export default function SourcesManagementPage() {
           </div>
         </div>
 
+        {worldwide && (
+          <div className="flex items-center flex-wrap gap-x-5 gap-y-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-xs text-slate-600">
+            <span>
+              <strong className="text-slate-900">{totalSources.toLocaleString("en-IN")}</strong> distinct
+              domains including leads
+            </span>
+            <span>
+              <strong className="text-emerald-700">{multipleSources.toLocaleString("en-IN")}</strong> with
+              multiple headlines
+            </span>
+            <span className="text-amber-800">
+              <strong>{Math.max(0, totalSources - headlineSources).toLocaleString("en-IN")}</strong> URL-only
+              leads need review
+            </span>
+          </div>
+        )}
         {/* Search & Region Filter Pills Bar + Cascading Country/State/District Filters */}
         <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-xs space-y-3">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
-                  { id: 'all', label: `All Websites${totalSources ? ` (${totalSources.toLocaleString('en-IN')})` : ''}` },
-                  { id: 'india-national', label: `India National${regionCounts['india-national'] ? ` (${regionCounts['india-national'].toLocaleString('en-IN')})` : ''}` },
-                  { id: 'india-regional', label: `India Regional${regionCounts['india-regional'] ? ` (${regionCounts['india-regional'].toLocaleString('en-IN')})` : ''}` },
-                  { id: 'portals', label: `Property Portals${regionCounts.portals ? ` (${regionCounts.portals.toLocaleString('en-IN')})` : ''}` },
-                  { id: 'global', label: `Global / Overseas${regionCounts.global ? ` (${regionCounts.global.toLocaleString('en-IN')})` : ''}` },
+                  { id: "property", label: "Worldwide property news" },
+                  { id: "all", label: "Local article links" },
+                  { id: "pending", label: "Unlinked" },
+                  {
+                    id: "india-national",
+                    label: `India National${regionCounts["india-national"] ? ` (${regionCounts["india-national"].toLocaleString("en-IN")})` : ""}`,
+                  },
+                  {
+                    id: "india-regional",
+                    label: `India Regional${regionCounts["india-regional"] ? ` (${regionCounts["india-regional"].toLocaleString("en-IN")})` : ""}`,
+                  },
+                  {
+                    id: "portals",
+                    label: `Property Portals${regionCounts.portals ? ` (${regionCounts.portals.toLocaleString("en-IN")})` : ""}`,
+                  },
+                  {
+                    id: "global",
+                    label: `Global / Overseas${regionCounts.global ? ` (${regionCounts.global.toLocaleString("en-IN")})` : ""}`,
+                  },
                 ] as const
               ).map((pill) => (
                 <button
@@ -326,12 +451,15 @@ export default function SourcesManagementPage() {
                   type="button"
                   onClick={() => {
                     setRegionFilter(pill.id);
+                    setCountryFilter("");
+                    setStateFilter("");
+                    setDistrictFilter(pill.id === "property" ? "headlines" : "");
                     setPage(1);
                   }}
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
                     regionFilter === pill.id
-                      ? 'bg-[#1877F2] text-white shadow-2xs'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                      ? "bg-[#1877F2] text-white shadow-2xs"
+                      : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                   }`}
                 >
                   {pill.label}
@@ -346,7 +474,11 @@ export default function SourcesManagementPage() {
                   type="text"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder="Search publishers, country, state, or district..."
+                  placeholder={
+                    worldwide
+                      ? "Search publisher, topic or headline"
+                      : "Search publishers, country, state, or district..."
+                  }
                   className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-[#1877F2] focus:bg-white transition"
                 />
               </div>
@@ -360,36 +492,108 @@ export default function SourcesManagementPage() {
           <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2.5">
             <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 mr-1">
               <MapPin size={14} className="text-emerald-600" />
-              <span>Location Filter:</span>
+              <span>
+                {worldwide
+                  ? "Language"
+                  : regionFilter === "pending"
+                    ? "Reported location"
+                    : "Article location"}
+              </span>
             </div>
 
             <select
-              aria-label="Filter by Country"
+              aria-label={worldwide ? "Filter by news language" : "Filter by Country"}
+              disabled={worldwide && ["GDELT", "GDELT GKG", "GDELT GAL", "Publisher page"].includes(districtFilter)}
               data-testid="sources-country-filter"
               value={countryFilter}
               onChange={(e) => {
                 setCountryFilter(e.target.value);
-                setStateFilter('');
-                setDistrictFilter('');
+                if (!worldwide) {
+                  setStateFilter("");
+                  setDistrictFilter("");
+                }
                 setPage(1);
               }}
               className="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#1877F2]"
             >
-              <option value="">All Countries ({geoFacets.countries.length})</option>
+              <option value="">
+                {worldwide ? "All languages" : "All Countries"} ({geoFacets.countries.length})
+              </option>
               {geoFacets.countries.map((c) => (
                 <option key={c} value={c}>
-                  {c}
+                  {worldwide
+                    ? /^[a-z]{2}$/.test(c)
+                      ? new Intl.DisplayNames(["en"], { type: "language" }).of(c)
+                      : c
+                    : c}
                 </option>
               ))}
             </select>
 
+            {worldwide && (
+              <select
+                aria-label="Filter by evidence"
+                value={districtFilter}
+                onChange={(e) => {
+                  if (hasNoEdition(e.target.value)) {
+                    setCountryFilter("");
+                    setStateFilter("");
+                  }
+                  setDistrictFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="max-w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold"
+              >
+                <option value="">All evidence</option>
+                <option value="multiple">Two or more distinct headlines</option>
+                <option value="headlines">All headline matches</option>
+                {[
+                  ["Publisher RSS", "Direct publisher feeds"],
+                  ["GDELT DOC", "GDELT DOC headline"],
+                  ["Bing News RSS", "Bing News headline"],
+                  ["Google News RSS", "Google News headline"],
+                  ["Publisher page", "Publisher page headline"],
+                  ["GDELT GAL", "GDELT Article List headline"],
+                  ["GDELT GKG", "GDELT archive headline"],
+                  ["GDELT", "URL-only leads for review"],
+                ]
+                  .filter(([id]) => providers[id] > 0)
+                  .map(([id, label]) => (
+                    <option key={id} value={id}>
+                      {label} ({providers[id].toLocaleString("en-IN")})
+                    </option>
+                  ))}
+              </select>
+            )}
+            {worldwide && (
+              <select
+                aria-label="Filter by news edition"
+                disabled={hasNoEdition(districtFilter)}
+                value={stateFilter}
+                onChange={(e) => {
+                  setStateFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="max-w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold"
+              >
+                <option value="">All news editions</option>
+                {editions.map((code) => (
+                  <option key={code} value={code}>
+                    {/^[A-Z]{2}$/.test(code)
+                      ? new Intl.DisplayNames(["en"], { type: "region" }).of(code)
+                      : code}
+                  </option>
+                ))}
+              </select>
+            )}
             <select
+              hidden={worldwide}
               aria-label="Filter by State"
               data-testid="sources-state-filter"
               value={stateFilter}
               onChange={(e) => {
                 setStateFilter(e.target.value);
-                setDistrictFilter('');
+                setDistrictFilter("");
                 setPage(1);
               }}
               disabled={geoFacets.states.length === 0 && !stateFilter}
@@ -404,6 +608,7 @@ export default function SourcesManagementPage() {
             </select>
 
             <select
+              hidden={worldwide}
               aria-label="Filter by District"
               data-testid="sources-district-filter"
               value={districtFilter}
@@ -422,20 +627,22 @@ export default function SourcesManagementPage() {
               ))}
             </select>
 
-            {(countryFilter || stateFilter || districtFilter) && (
+            {(countryFilter ||
+              stateFilter ||
+              (worldwide ? districtFilter !== "headlines" : districtFilter)) && (
               <button
                 type="button"
                 data-testid="reset-geo-filter-btn"
                 onClick={() => {
-                  setCountryFilter('');
-                  setStateFilter('');
-                  setDistrictFilter('');
+                  setCountryFilter("");
+                  setStateFilter("");
+                  setDistrictFilter(worldwide ? "headlines" : "");
                   setPage(1);
                 }}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition"
               >
                 <RotateCcw size={12} />
-                <span>Reset Geo</span>
+                <span>{worldwide ? "Reset filters" : "Reset Geo"}</span>
               </button>
             )}
           </div>
@@ -472,23 +679,41 @@ export default function SourcesManagementPage() {
                             </span>
                           )}
                           <span>•</span>
-                          <span>{(src.articleCount ?? 0).toLocaleString('en-IN')} stories</span>
+                          <span>
+                            {(src.articleCount ?? 0).toLocaleString("en-IN")}{" "}
+                            {src.provider ? "matches" : "stories"}
+                          </span>
                         </div>
                       </div>
                     </div>
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center space-x-1 flex-shrink-0">
-                      <ShieldCheck size={11} />
-                      <span>{src.isEnabled === false ? 'Paused' : 'Verified'}</span>
+                      <FileText size={11} />
+                      <span>
+                        {src.provider ||
+                          (src.isEnabled === false ? "Paused" : src.articleCount ? "Linked" : "Unlinked")}
+                      </span>
                     </span>
                   </div>
 
+                  {worldwide && src.observedAt && (
+                    <p className="mt-3 text-xs text-slate-500">
+                      Evidence date {String(src.observedAt).slice(0, 10)}
+                      {src.edition ? " · " + src.edition + " edition" : ""}
+                    </p>
+                  )}
                   {/* Country • State • District Location Hierarchy */}
                   <div
                     data-testid="source-geo-badge"
                     className="mt-3 flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80 text-[11px] font-semibold text-emerald-900"
                   >
                     <MapPin size={12} className="text-emerald-700 shrink-0" />
-                    <span>{src.countryName || 'Global / International'}</span>
+                    <span>
+                      {src.provider
+                        ? src.countryName + (src.headline ? " · Headline match" : " · URL match")
+                        : src.countryName
+                          ? (src.articleCount ? "Articles · " : "Unconfirmed · ") + src.countryName
+                          : "Location unknown"}
+                    </span>
                     {src.stateName && (
                       <>
                         <span className="text-emerald-400">›</span>
@@ -512,8 +737,50 @@ export default function SourcesManagementPage() {
                   )}
 
                   <p className="text-xs text-slate-500 mt-2.5 line-clamp-2 leading-relaxed">
-                    {src.description || 'Verified real estate publication with active story attribution.'}
+                    {src.description || "Publisher identity unconfirmed."}
                   </p>
+                  {worldwide && src.feedUrl && (
+                    <a
+                      className="mt-2 inline-block text-xs font-semibold text-blue-700 hover:underline"
+                      href={src.feedUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Publisher RSS feed ↗
+                    </a>
+                  )}
+                  {worldwide && src.otherSamples?.length > 0 && (
+                    <details className="mt-3 text-xs">
+                      <summary className="cursor-pointer font-semibold text-slate-700">
+                        More evidence ({src.otherSamples.length})
+                      </summary>
+                      <ul className="mt-2 space-y-2">
+                        {src.otherSamples.map(
+                          (item: {
+                            link: string;
+                            headline: string | null;
+                            date: string;
+                            topic: string;
+                            provider: string;
+                          }) => (
+                            <li key={item.link} className="rounded-lg bg-slate-50 p-2">
+                              <a
+                                className="break-words text-blue-700 hover:underline"
+                                href={item.link}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                {item.headline || item.topic + " · Archived URL"} ↗
+                              </a>
+                              <p className="mt-1 text-slate-500">
+                                {item.provider} · {item.date.slice(0, 10)}
+                              </p>
+                            </li>
+                          ),
+                        )}
+                      </ul>
+                    </details>
+                  )}
                 </div>
 
                 <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
@@ -528,12 +795,23 @@ export default function SourcesManagementPage() {
                     <ExternalLink size={11} />
                   </a>
 
-                  <Link
-                    href={`/admin/articles?q=${encodeURIComponent(src.name)}`}
-                    className="text-xs font-bold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-xl transition"
-                  >
-                    View Stories →
-                  </Link>
+                  {src.sampleUrl ? (
+                    <a
+                      className="text-xs font-semibold text-emerald-700 hover:underline"
+                      href={src.sampleUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Open source story →
+                    </a>
+                  ) : (
+                    <Link
+                      href={`/admin/articles?q=${encodeURIComponent(src.name)}`}
+                      className="text-xs font-bold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-xl transition"
+                    >
+                      View Stories →
+                    </Link>
+                  )}
                 </div>
               </div>
             ))
@@ -544,9 +822,9 @@ export default function SourcesManagementPage() {
         {!loading && totalPages > 1 && (
           <div className="bg-white px-5 py-3.5 rounded-2xl border border-slate-200/90 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="text-xs text-slate-600 font-medium">
-              Page <strong className="text-slate-900">{page}</strong> of{' '}
-              <strong className="text-slate-900">{totalPages}</strong> • Total{' '}
-              <strong className="text-slate-900">{totalSources.toLocaleString('en-IN')}</strong> sources
+              Page <strong className="text-slate-900">{page}</strong> of{" "}
+              <strong className="text-slate-900">{totalPages}</strong> • Total{" "}
+              <strong className="text-slate-900">{filtered.toLocaleString("en-IN")}</strong> sources
             </div>
             <div className="flex items-center space-x-2">
               <button

@@ -252,7 +252,7 @@ def build_google_news_rss_url(
     """Build a country-aware Google News RSS search URL for fallback discovery."""
     cc = (country_iso2 or "IN").strip().upper()
     lang = (language_hint or "en").strip().lower()
-    if cc == "GL" or len(cc) != 2:
+    if cc == "ZZ" or len(cc) != 2:
         cc = "US"
     return (
         f"https://news.google.com/rss/search?q={quote_plus(query)}"
@@ -265,10 +265,10 @@ def build_district_and_global_wire_feeds(
     countries: List[tuple[str, str]],
     state_pairs: Optional[List[tuple[str, str]]] = None,
 ) -> List[dict]:
-    """Generate 2,000+ verified Google News RSS real estate, RERA & infra wire entries across all 802 Indian districts, 36 States/UTs, and 240+ global markets."""
+    """Generate Google News RSS queries for registered districts and overseas markets."""
     feeds: List[dict] = []
 
-    # 1. All 802 Indian districts x 3 specialized wires (2,406 district feeds)
+    # 1. Three specialized queries per active district
     for dist_name, state_name, state_code in district_state_pairs:
         q1 = f"{dist_name} {state_name} real estate housing property"
         feeds.append({

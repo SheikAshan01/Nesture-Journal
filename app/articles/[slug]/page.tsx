@@ -1,3 +1,4 @@
+import ReaderTools from '@/components/articles/ReaderTools';
 import React from 'react';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
@@ -24,12 +25,12 @@ import { sanitizeEditorialHtml, sanitizeSafeHrefOrSrc } from '@/lib/security/san
 import ArticleAdSlot, { ArticleSideAdAside } from '@/components/article/ArticleAdSlot';
 
 interface ArticlePageProps {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 }
 
 export async function generateMetadata({ params }: ArticlePageProps): Promise<Metadata> {
   const article = await prisma.article.findUnique({
-    where: { slug: params.slug },
+    where: { slug: (await params).slug, status: 'PUBLISHED', isDeleted: false },
     include: { category: true, author: true, tags: { include: { tag: true } } },
   });
 
@@ -107,7 +108,7 @@ export const revalidate = 0;
 
 export default async function ArticleDetailPage({ params }: ArticlePageProps) {
   const article = await prisma.article.findUnique({
-    where: { slug: params.slug },
+    where: { slug: (await params).slug, status: 'PUBLISHED', isDeleted: false },
     include: {
       category: true,
       subcategory: true,
@@ -129,15 +130,20 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
   // Fetch related articles from same category
   const relatedArticles = await prisma.article.findMany({
     where: {
-      categoryId: article.categoryId,
+      OR:[{categoryId:article.categoryId},...(article.districtName?[{districtName:article.districtName}]:[])],
       id: { not: article.id },
-      status: 'PUBLISHED',
+      status: 'PUBLISHED', isDeleted: false,
     },
-    take: 3,
+    take: 15,
     orderBy: { publicationDate: 'desc' },
   });
 
   const siteUrl = getSiteUrl();
+  const rank=(other:typeof relatedArticles[number])=>
+    Number(other.originalLanguage===article.originalLanguage)*4+
+    Number(!!article.districtName && other.districtName===article.districtName)*2+
+    Number(other.categoryId===article.categoryId);
+  relatedArticles.sort((a,b)=>rank(b)-rank(a)).splice(3);
   const articleUrl = `${siteUrl}/articles/${article.slug}`;
   const locationObj =
     article.countryCode || article.stateName || article.districtName
@@ -298,7 +304,8 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
             )}
           </div>
 
-          <h1 className="font-serif font-bold text-3xl sm:text-4xl md:text-5xl text-editorialText-primary leading-tight tracking-tight">
+          <ReaderTools article={{slug:article.slug,title:article.title}}/>
+          <h1 lang={article.originalLanguage} className="font-serif font-bold text-3xl sm:text-4xl md:text-5xl text-editorialText-primary leading-tight tracking-tight">
             {article.title}
           </h1>
 
@@ -363,7 +370,7 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
         )}
 
         {/* Article Body Content */}
-        <div className="prose prose-lg max-w-none text-editorialText-primary font-sans leading-relaxed space-y-6">
+        <div id="story-body" lang={article.originalLanguage} className="prose prose-lg max-w-none text-editorialText-primary font-sans leading-relaxed space-y-6">
           {article.content.includes('<') ? (
             <div
               className="article-rich-html-content space-y-4 text-base sm:text-[17px] leading-relaxed"

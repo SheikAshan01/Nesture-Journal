@@ -6,6 +6,7 @@ from app.db.models import AIBudgetConfig
 
 @pytest.fixture(autouse=True)
 def setup_test_ai_environment(monkeypatch):
+    monkeypatch.setenv("ALLOW_EXTERNAL_AI", "true")
     monkeypatch.setenv("OPENAI_ENABLED", "true")
     monkeypatch.setenv("AI_PROVIDER", "auto")
     monkeypatch.setenv("OPENAI_API_KEY", "sk-proj-test-mock-key")

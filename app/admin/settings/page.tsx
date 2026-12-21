@@ -214,8 +214,8 @@ export default function AdminSettingsPage() {
       return;
     }
 
-    if (newPassword.length < 8) {
-      setPassMsg({ type: 'error', text: 'Password must be at least 8 characters long.' });
+    if (newPassword.length < 12) {
+      setPassMsg({ type: 'error', text: 'Password must be at least 12 characters long.' });
       setPassSaving(false);
       return;
     }
@@ -548,7 +548,7 @@ export default function AdminSettingsPage() {
                 Change Password &amp; Credentials
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Ensure your account is protected with a secure password (minimum 8 characters).
+                Ensure your account is protected with a secure password (minimum 12 characters).
               </p>
             </div>
 
@@ -611,7 +611,7 @@ export default function AdminSettingsPage() {
                   </button>
                 </div>
                 <div className="text-[11px] text-slate-400 mt-1 font-mono">
-                  At least 8 characters with numbers or symbols.
+                  At least 12 characters with numbers or symbols.
                 </div>
               </div>
 
@@ -796,13 +796,13 @@ export default function AdminSettingsPage() {
                 />
               </div>
 
-              {/* 5-Minute Automated Scraper Card */}
+              {/* Daily Automated Scraper Card */}
               <div className="p-4 bg-gradient-to-r from-amber-50 to-white rounded-xl border border-amber-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <div className="flex items-center space-x-2">
-                    <span className="text-sm font-bold text-slate-800">5-Minute Automated Worldwide News Scraper</span>
+                    <span className="text-sm font-bold text-slate-800">Daily Automated Worldwide News Scraper</span>
                     <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full font-mono">
-                      EVERY 5 MINS
+                      EVERY 10 MINUTES
                     </span>
                   </div>
                   <div className="text-xs text-slate-600 mt-1">

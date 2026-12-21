@@ -83,7 +83,14 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
       ? new Date(initialData.publicationDate).toISOString().split('T')[0]
       : new Date().toISOString().split('T')[0]
   );
-  const [status, setStatus] = useState(initialData?.status || 'DRAFT');
+  const [originalLanguage,setLanguage] = useState(initialData?.originalLanguage || 'en');
+  const [schedule,setSchedule] = useState(() => {
+    const value = initialData?.scheduledPost?.scheduledFor;
+    if (!value) return '';
+    const d = new Date(value);
+    return new Date(+d - d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+  });
+  const [status, setStatus] = useState(initialData?.status === 'PENDING_APPROVAL' ? 'DRAFT' : initialData?.status || 'DRAFT');
   const [featuredImage, setFeaturedImage] = useState(initialData?.featuredImage || '');
   const [imageAlt, setImageAlt] = useState(initialData?.imageAlt || '');
   const [shortDescription, setShortDescription] = useState(initialData?.shortDescription || '');
@@ -512,7 +519,8 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
       imageAlt: imageAlt || null,
       categoryId,
       subcategoryId: subcategoryId || null,
-      status: postStatus,
+      status: postStatus, originalLanguage,
+      scheduledFor: postStatus==='SCHEDULED' && schedule ? new Date(schedule).toISOString() : undefined,
       isFeatured,
       isTrending,
       isBreaking,
@@ -548,7 +556,7 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
         return;
       }
 
-      setSuccess(`Article successfully ${postStatus === 'PUBLISHED' ? 'published' : 'saved as draft'}!`);
+      setSuccess(`Article successfully ${postStatus === 'PUBLISHED' ? 'published' : 'saved as ' + postStatus.toLowerCase()}!`);
       setTimeout(() => {
         router.push(postStatus === 'PUBLISHED' ? '/admin/articles?status=PUBLISHED' : '/admin/articles?status=UNPUBLISHED');
       }, 1000);
@@ -595,6 +603,7 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
                 setError('Please enter an article title before publishing.');
                 return;
               }
+              if (status !== 'PUBLISHED') { void handleSubmit(status); return; }
               setShowPublishConfirmModal(true);
             }}
             disabled={saving}
@@ -851,9 +860,17 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
             >
               <option value="DRAFT">Draft</option>
               <option value="PUBLISHED">Published</option>
-              <option value="PENDING_APPROVAL">Pending Approval</option>
               <option value="ARCHIVED">Archived</option>
+              <option value="SCHEDULED">Schedule publication</option>
             </select>
+            {status==='SCHEDULED' && <label className="block mt-3 text-sm">Publish at (local time)
+              <input type="datetime-local" className="block border p-2" value={schedule} onChange={e=>setSchedule(e.target.value)}/>
+            </label>}
+            <label className="block text-xs mt-3">Article language
+              <select className="ml-3 border p-2 rounded" value={originalLanguage} onChange={e=>setLanguage(e.target.value)}>
+                <option value="en">English</option><option value="ta">தமிழ்</option><option value="hi">हिन्दी</option>
+              </select>
+            </label>
           </div>
 
           <div>
@@ -915,20 +932,21 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
 
           <div>
             <label className="block text-xs font-bold text-[#1C1E21] mb-1.5">
-              Article URL (Original Link or Custom Slug)
+              Original source URL
             </label>
             <input
               type="text"
-              value={sourceUrl || slug}
-              onChange={(e) => {
-                setSourceUrl(e.target.value);
-                setSlug(e.target.value.replace(/[^a-zA-Z0-9-]/g, '-').toLowerCase());
-              }}
-              placeholder="https://propnewstime.com/... or custom-slug"
+              value={sourceUrl}
+              onChange={e=>setSourceUrl(e.target.value)}
+              placeholder="https://publisher.example/news"
               className="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono focus:outline-none focus:border-[#1877F2] focus:bg-white transition"
             />
           </div>
         </div>
+
+        <label className="block text-xs font-bold">Article slug
+          <input className="block mt-2 border rounded-xl p-2 w-full" value={slug} placeholder="Generated automatically when blank" onChange={e=>setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]+/g,'-'))}/>
+        </label>
 
         {/* ROW 5: Summary */}
         <div>
@@ -1712,12 +1730,13 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
                 setError('Please enter an article title before publishing.');
                 return;
               }
+              if (status !== 'PUBLISHED') { void handleSubmit(status); return; }
               setShowPublishConfirmModal(true);
             }}
             disabled={saving}
             className="w-full sm:w-auto px-10 py-3 bg-[#1877F2] hover:bg-[#166FE5] text-white text-sm font-bold rounded-xl shadow-md transition disabled:opacity-50 btn-press"
           >
-            {saving ? 'Submitting Article...' : isEditing ? 'Update Article' : 'Submit Article'}
+            {saving ? 'Submitting Article...' : status === 'SCHEDULED' ? 'Schedule article' : status === 'PUBLISHED' ? 'Publish article' : 'Save article'}
           </button>
         </div>
       </div>

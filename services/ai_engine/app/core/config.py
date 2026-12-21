@@ -25,13 +25,14 @@ class Settings(BaseSettings):
         "http://localhost:3001",
         "https://nesture-journalvercelapp.vercel.app",
     ]
-    internal_api_secret: str = "nesture-internal-ai-secret-change-in-prod"
-    ai_engine_api_key: str = "nesture-ai-engine-key-change-in-prod"
+    internal_api_secret: str = ""
+    ai_engine_api_key: str = ""
     use_python_ai_engine: bool = True
 
     # AI Providers & Cost Control
-    ai_provider: str = "auto"  # auto | openai | gemini | heuristic
-    openai_enabled: bool = True
+    allow_external_ai: bool = False
+    ai_provider: str = "heuristic"  # auto | openai | gemini | heuristic
+    openai_enabled: bool = False
     openai_api_key: str = ""
     openai_model: str = "gpt-4o-mini"
     openai_embedding_model: str = "text-embedding-3-small"
@@ -111,11 +112,18 @@ class Settings(BaseSettings):
     min_editorial_quality_score: float = 0.65
     semantic_duplicate_threshold: float = 0.86
 
-    # 5-Minute Automation
-    scrape_interval_seconds: int = 300
+    # Daily automation
+    scrape_interval_seconds: int = 600
     lock_ttl_seconds: int = 270
 
 
 @lru_cache()
 def get_settings() -> Settings:
-    return Settings()
+    settings = Settings()
+    settings.scrape_interval_seconds = 600
+    if not settings.allow_external_ai:
+        settings.ai_provider = 'heuristic'
+        settings.openai_enabled = False
+        settings.openai_api_key = settings.gemini_api_key = ''
+        settings.newsapi_key = settings.gnews_api_key = ''
+    return settings

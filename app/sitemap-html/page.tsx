@@ -19,7 +19,7 @@ export default async function SitemapHtmlPage() {
       orderBy: { name: 'asc' },
     }),
     prisma.article.findMany({
-      where: { status: 'PUBLISHED' },
+      where: { status: 'PUBLISHED', isDeleted: false },
       select: { title: true, slug: true, category: { select: { name: true } } },
       orderBy: { publicationDate: 'desc' },
     }),

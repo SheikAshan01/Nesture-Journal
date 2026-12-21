@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import Link from 'next/link';
+import GeographyExplorer from '@/components/admin/GeographyExplorer';
 import AdminLayout from '@/components/admin/AdminLayout';
 import {
   Sparkles,
@@ -43,9 +44,11 @@ interface MonitoringSummary {
   collectionPaused?: boolean;
   nextScheduledAt?: string | null;
   coverage: {
+    overseasAreas: number;
     totalStates: number;
     totalUts: number;
     totalDistricts: number;
+    configuredDistricts: number;
     districtsNewsFound: number;
     districtsCovered?: number;
     districtsNoNews: number;
@@ -64,7 +67,7 @@ function isDistrictCovered(status: string): boolean {
 
 export default function AdminAIIntelligencePage() {
   const [data, setData] = useState<MonitoringSummary | null>(null);
-  const [worldwideCount, setWorldwideCount] = useState<number>(243);
+
   const [loading, setLoading] = useState(true);
   const [runningCycle, setRunningCycle] = useState(false);
   const [togglingPause, setTogglingPause] = useState(false);
@@ -79,21 +82,10 @@ export default function AdminAIIntelligencePage() {
   const fetchSummary = useCallback(async () => {
     setLoading(true);
     try {
-      const [monRes, covRes] = await Promise.all([
-        fetch('/api/ai-news/monitoring', { cache: 'no-store' }),
-        fetch('/api/ai-news/coverage', { cache: 'no-store' }).catch(() => null),
-      ]);
-
-      if (monRes.ok) {
-        const json = await monRes.json();
-        setData(json);
-      }
-      if (covRes && covRes.ok) {
-        const covJson = await covRes.json().catch(() => null);
-        if (covJson?.worldwide?.totalCountries) {
-          setWorldwideCount(covJson.worldwide.totalCountries);
-        }
-      }
+      const res = await fetch('/api/ai-news/monitoring', { cache: 'no-store' });
+      setData(res.ok ? await res.json() : null);
+    } catch {
+      setData(null);
     } finally {
       setLoading(false);
     }
@@ -138,7 +130,7 @@ export default function AdminAIIntelligencePage() {
         setStatusMessage(
           nextPaused
             ? 'Auto Collector paused. Click Resume anytime to restart.'
-            : 'Auto Collector resumed (running every 5 minutes).'
+            : 'Auto Collector resumed (running every 10 minutes).'
         );
         await fetchSummary();
       }
@@ -188,11 +180,11 @@ export default function AdminAIIntelligencePage() {
     });
   }, [data, selectedState, statusFilter, searchQuery]);
 
-  const totalStates = data?.coverage?.totalStates ?? 28;
-  const totalUts = data?.coverage?.totalUts ?? 8;
-  const totalDistricts = data?.coverage?.totalDistricts ?? 802;
+  const totalStates = data?.coverage?.totalStates ?? 0;
+  const totalUts = data?.coverage?.totalUts ?? 0;
+  const totalDistricts = data?.coverage?.totalDistricts ?? 0;
   const coveredDistricts =
-    data?.coverage?.districtsNewsFound ?? data?.coverage?.districtsCovered ?? 802;
+    data?.coverage?.districtsNewsFound ?? data?.coverage?.districtsCovered ?? 0;
   const draftsCount = data?.metrics?.draftsGenerated ?? 0;
 
   return (
@@ -227,7 +219,7 @@ export default function AdminAIIntelligencePage() {
               Pan-India &amp; Global News Collector
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-2xl">
-              Automatically gathers real estate news across India and global markets every 5 minutes and saves fresh stories to Pending Drafts for your approval.
+              Automatically gathers real estate news across India and global markets every 10 minutes and saves fresh stories in Unpublished Articles.
             </p>
           </div>
 
@@ -290,9 +282,9 @@ export default function AdminAIIntelligencePage() {
               Indian States
             </div>
             <div className="text-3xl font-extrabold font-serif text-slate-900 mt-1.5">
-              {loading && !data ? '—' : totalStates}
+              {!data ? '—' : totalStates}
             </div>
-            <p className="text-[11px] text-slate-500 mt-1">All states active</p>
+            <p className="text-[11px] text-slate-500 mt-1">Registered states</p>
           </div>
 
           <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs">
@@ -300,42 +292,44 @@ export default function AdminAIIntelligencePage() {
               Union Territories
             </div>
             <div className="text-3xl font-extrabold font-serif text-slate-900 mt-1.5">
-              {loading && !data ? '—' : totalUts}
+              {!data ? '—' : totalUts}
             </div>
-            <p className="text-[11px] text-slate-500 mt-1">UT hubs tracked</p>
+            <p className="text-[11px] text-slate-500 mt-1">Registered territories</p>
           </div>
 
           <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs">
             <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-              Total Districts
+              Districts configured
             </div>
             <div className="text-3xl font-extrabold font-serif text-slate-900 mt-1.5">
-              {loading && !data ? '—' : totalDistricts.toLocaleString('en-IN')}
+              {!data ? '—' : `${data.coverage.configuredDistricts} / ${totalDistricts}`}
             </div>
-            <p className="text-[11px] text-slate-500 mt-1">Pan-India coverage</p>
+            <p className="text-[11px] text-slate-500 mt-1">Active queries and local feeds</p>
           </div>
 
           <div className="bg-white rounded-2xl border border-emerald-200 p-5 shadow-xs">
             <div className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">
-              Covered Districts
+              Published coverage
             </div>
             <div className="text-3xl font-extrabold font-serif text-[#008F5A] mt-1.5">
-              {loading && !data ? '—' : `${coveredDistricts} / ${totalDistricts}`}
+              {!data ? '—' : `${coveredDistricts} / ${totalDistricts}`}
             </div>
-            <p className="text-[11px] text-emerald-700 mt-1">Active stories matched</p>
+            <p className="text-[11px] text-emerald-700 mt-1">Published stories with source matches</p>
           </div>
 
           <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs col-span-2 sm:col-span-1">
             <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-              Overseas Markets
+              Overseas Areas
             </div>
             <div className="text-3xl font-extrabold font-serif text-[#1877F2] mt-1.5 flex items-center gap-2">
               <Globe size={20} />
-              <span>{worldwideCount}</span>
+              <span>{data?.coverage.overseasAreas ?? '—'}</span>
             </div>
-            <p className="text-[11px] text-slate-500 mt-1">Countries &amp; global cities</p>
+            <p className="text-[11px] text-slate-500 mt-1">Registered outside India</p>
           </div>
         </div>
+
+        <GeographyExplorer />
 
         {/* State & District Coverage Explorer */}
         <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">

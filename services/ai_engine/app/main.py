@@ -1,13 +1,14 @@
 """FastAPI Control & Monitoring Service for Nesture Journal India AI News Engine."""
 
+import asyncio
 import json
 from datetime import datetime, timedelta, timezone
 from typing import Optional
-from fastapi import Depends, FastAPI, Query
+from fastapi import BackgroundTasks, Depends, FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sqlalchemy import Integer, func, text
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import get_settings
 from app.core.ai_provider import check_ai_provider_health
@@ -68,8 +69,9 @@ async def health_check():
         "status": "ok" if db_status == "ok" else "degraded",
         "db": db_status,
         "service": "nesture-india-ai-engine",
-        "phase": "PHASE_1_INDIA_ONLY",
-        "intervalSeconds": settings.scrape_interval_seconds,
+        "phase": "INDIA_AND_WORLDWIDE",
+        "intervalSeconds": 600,
+        "provider": settings.ai_provider,
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
 
@@ -80,11 +82,25 @@ async def sync_geography(db: Session = Depends(get_db)):
     return {"success": True, **counts}
 
 
+def _scheduled_discovery(run_type: str, district_batch_limit: int):
+    # Starlette dispatches sync background jobs to a worker thread. Synchronous
+    # ORM and parsing work must not block health checks or admin requests.
+    return asyncio.run(run_discovery_cycle(
+        run_type=run_type, district_batch_limit=district_batch_limit, use_ai=False,
+    ))
+
+
 @app.post("/api/v1/scrape/run", dependencies=[Depends(verify_api_key)])
 async def trigger_scrape_run(
+    background_tasks: BackgroundTasks,
     run_type: str = Query(default="MANUAL"),
     district_batch_limit: int = Query(default=12, ge=1, le=100),
 ):
+    if run_type.startswith("SCHEDULED"):
+        if is_collection_paused():
+            return {"status": "PAUSED"}
+        background_tasks.add_task(_scheduled_discovery, run_type, district_batch_limit)
+        return {"status": "QUEUED"}
     result = await run_discovery_cycle(
         run_type=run_type,
         district_batch_limit=district_batch_limit,
@@ -302,9 +318,9 @@ async def monitoring_summary(
     total_uts = db.query(GeoState).filter(GeoState.regionType == "UT", GeoState.isActive == True).count()  # noqa: E712
     total_districts = db.query(GeoDistrict).filter(GeoDistrict.isActive == True).count()  # noqa: E712
 
-    scanned_ok = db.query(GeoDistrict).filter(GeoDistrict.scanStatus.in_(["NEWS_FOUND", "COVERED"])).count()
-    no_news = db.query(GeoDistrict).filter(GeoDistrict.scanStatus == "NO_NEWS_FOUND").count()
-    failed_dist = db.query(GeoDistrict).filter(GeoDistrict.scanStatus.in_(["FAILED", "RETRY_SCHEDULED", "SOURCE_UNAVAILABLE", "SOURCE_FAILURE"])).count()
+    scanned_ok = db.query(GeoDistrict).filter(GeoDistrict.isActive.is_(True), GeoDistrict.scanStatus.in_(["NEWS_FOUND", "COVERED"])).count()
+    no_news = db.query(GeoDistrict).filter(GeoDistrict.isActive.is_(True), GeoDistrict.scanStatus == "NO_NEWS_FOUND").count()
+    failed_dist = db.query(GeoDistrict).filter(GeoDistrict.isActive.is_(True), GeoDistrict.scanStatus.in_(["FAILED", "RETRY_SCHEDULED", "SOURCE_UNAVAILABLE", "SOURCE_FAILURE"])).count()
 
     latest_run = db.query(ScrapeRun).order_by(ScrapeRun.startedAt.desc()).first()
     recent_runs = db.query(ScrapeRun).order_by(ScrapeRun.startedAt.desc()).limit(10).all()
@@ -513,14 +529,11 @@ async def monitoring_summary(
         or 0
     )
     _s = get_settings()
-    next_scheduled_at = (
-        (latest_run.startedAt + timedelta(seconds=_s.scrape_interval_seconds)).isoformat()
-        if latest_run and latest_run.startedAt
-        else None
-    )
+    now = datetime.now(timezone.utc)
+    next_scheduled_at = (now.replace(second=0, microsecond=0) + timedelta(minutes=10-now.minute%10)).isoformat()
 
     source_rows = []
-    for src in db.query(NewsSource).order_by(NewsSource.name.asc()).all():
+    for src in db.query(NewsSource).options(joinedload(NewsSource.health)).order_by(NewsSource.name.asc()).all():
         h = src.health
         source_rows.append(
             {
@@ -698,7 +711,7 @@ async def india_coverage(db: Session = Depends(get_db)):
     districts_no_news = sum(1 for d in active_dists if d.discoveryOutcome == "NO_NEWS_FOUND" or (d.discoveryOutcome != "NEWS_FOUND" and d.scanStatus == "NO_NEWS_FOUND"))
     districts_not_scanned = sum(1 for d in active_dists if d.discoveryOutcome == "NOT_SCANNED" and d.lastScannedAt is None)
 
-    india_sources = db.query(NewsSource).order_by(NewsSource.name.asc()).all()
+    india_sources = db.query(NewsSource).options(joinedload(NewsSource.health)).order_by(NewsSource.name.asc()).all()
     health_counts: dict = {}
     for s in india_sources:
         st = s.health.status if s.health else "NEVER_TESTED"
@@ -815,7 +828,7 @@ async def worldwide_coverage(db: Session = Depends(get_db)):
             {
                 "id": s.id,
                 "name": s.name,
-                "countryIso2": country_iso_map.get(s.countryId) if s.countryId else "GL",
+                "countryIso2": country_iso_map.get(s.countryId) if s.countryId else "ZZ",
                 "continent": s.continent,
                 "category": s.category,
                 "language": s.language,

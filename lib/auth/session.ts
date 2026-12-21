@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
 
+const digest = (token: string) => crypto.createHash('sha256').update(token).digest('hex');
 const SESSION_COOKIE_NAME = 'nj_session_token';
 const SESSION_EXPIRY_DAYS = 7;
 
@@ -79,7 +80,7 @@ export async function createSession(userId: string, reqHeaders?: { ip?: string; 
   const session = await prisma.session.create({
     data: {
       userId,
-      token,
+      token: digest(token),
       expiresAt,
       ipAddress: reqHeaders?.ip || null,
       userAgent: reqHeaders?.userAgent || null,
@@ -100,7 +101,7 @@ export async function createSession(userId: string, reqHeaders?: { ip?: string; 
   });
 
   // Set HTTP-only cookie (only mark secure on HTTPS / Vercel so local http://localhost:3000 works)
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     secure: process.env.VERCEL === '1' || process.env.HTTPS === 'true',
@@ -114,12 +115,12 @@ export async function createSession(userId: string, reqHeaders?: { ip?: string; 
 
 export async function getCurrentUser() {
   try {
-    const cookieStore = cookies();
+    const cookieStore = await cookies();
     const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
     if (!token || !/^[a-f0-9]{64}$/i.test(token)) return null;
 
     const session = await prisma.session.findUnique({
-      where: { token },
+      where: { token: digest(token) },
       include: {
         user: {
           include: {
@@ -140,7 +141,7 @@ export async function getCurrentUser() {
 
     if (new Date() > session.expiresAt) {
       // Session expired
-      await prisma.session.delete({ where: { token } }).catch(() => {});
+      await prisma.session.delete({ where: { token: digest(token) } }).catch(() => {});
       return null;
     }
 
@@ -157,10 +158,10 @@ export async function getCurrentUser() {
 
 export async function destroySession() {
   try {
-    const cookieStore = cookies();
+    const cookieStore = await cookies();
     const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
     if (token) {
-      await prisma.session.deleteMany({ where: { token } }).catch(() => {});
+      await prisma.session.deleteMany({ where: { token: digest(token) } }).catch(() => {});
       cookieStore.delete(SESSION_COOKIE_NAME);
     }
   } catch (error) {
@@ -170,12 +171,12 @@ export async function destroySession() {
 
 export async function revokeOtherUserSessions(userId: string) {
   try {
-    const cookieStore = cookies();
+    const cookieStore = await cookies();
     const currentToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
     await prisma.session.deleteMany({
       where: {
         userId,
-        ...(currentToken ? { token: { not: currentToken } } : {}),
+        ...(currentToken ? { token: { not: digest(currentToken) } } : {}),
       },
     });
   } catch (error) {

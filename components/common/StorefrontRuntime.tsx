@@ -49,7 +49,8 @@ function postStudioEvent(payload: Record<string, any>) {
   if (typeof window === 'undefined') return;
   try {
     if (window.parent && window.parent !== window) {
-      window.parent.postMessage(payload, '*');
+      window.parent.postMessage(payload, window.location.origin);
+      return;
     }
   } catch {}
   try {
@@ -57,6 +58,15 @@ function postStudioEvent(payload: Record<string, any>) {
     bc.postMessage(payload);
     bc.close();
   } catch {}
+}
+
+function applySectionHeight(el: HTMLElement, value: string) {
+  el.style.minHeight = value;
+  if (el.matches('footer[data-nj-section]')) {
+    el.toggleAttribute('data-sized', Boolean(value));
+    if (value) el.style.setProperty('--footer-target', value);
+    else el.style.removeProperty('--footer-target');
+  }
 }
 
 function deriveSectionLabel(el: HTMLElement, key: string, idx: number): string {
@@ -774,6 +784,13 @@ export default function StorefrontRuntime({
 
   const isPreview = searchParams?.get('customize') === '1' || persistedIframePreview;
 
+  useEffect(() => {
+    if (!isPreview || isAdmin) return;
+    const root = document.documentElement;
+    root.setAttribute('data-studio-preview', '');
+    return () => { root.removeAttribute('data-studio-preview'); };
+  }, [isPreview, isAdmin]);
+
   const pageOverride = theme.pageOverrides?.[pathname];
   const hidden = !isAdmin && isRouteHidden(pathname, theme.hiddenPages);
 
@@ -786,13 +803,7 @@ export default function StorefrontRuntime({
 
   const sectionElementsRef = useRef<Map<string, HTMLElement>>(new Map());
   const drawStartRef = useRef<{ x: number; y: number } | null>(null);
-  const resizeDragRef = useRef<{
-    sectionKey: string;
-    startX?: number;
-    startY?: number;
-    baseWidth?: number;
-    baseHeight?: number;
-  } | null>(null);
+  const resizeDragRef = useRef<{ sectionKey: string } | null>(null);
 
   useEffect(() => {
     if (hidden && !isPreview) {
@@ -897,7 +908,7 @@ export default function StorefrontRuntime({
             el.style.paddingTop = '';
             el.style.paddingBottom = '';
           }
-          el.style.minHeight = ov.minHeight || '';
+          applySectionHeight(el, ov.minHeight || '');
           el.style.maxWidth = ov.maxWidth || '';
           if (ov.maxWidth) {
             el.style.marginLeft = 'auto';
@@ -920,7 +931,7 @@ export default function StorefrontRuntime({
           el.style.color = '';
           el.style.paddingTop = '';
           el.style.paddingBottom = '';
-          el.style.minHeight = '';
+          applySectionHeight(el, '');
           el.style.maxWidth = '';
           el.style.marginLeft = '';
           el.style.marginRight = '';
@@ -1227,6 +1238,37 @@ export default function StorefrontRuntime({
     };
   }, [isAdmin, isPreview, studioMode, pathname, hoveredSection?.key]);
 
+  // Keep clicked section rect updated when selectedSectionKey changes or page scrolls
+  useEffect(() => {
+    if (!isPreview || !selectedSectionKey) {
+      setSelectedSectionRect(null);
+      return;
+    }
+    const syncSelectedRect = () => {
+      const el = sectionElementsRef.current.get(selectedSectionKey);
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const label = el.getAttribute('data-nj-section-label') || selectedSectionKey;
+      setSelectedSectionRect({
+        key: selectedSectionKey,
+        label,
+        rect: { top: r.top, left: r.left, width: r.width, height: r.height },
+      });
+    };
+    syncSelectedRect();
+    const observer = new ResizeObserver(syncSelectedRect);
+    const selected = sectionElementsRef.current.get(selectedSectionKey);
+    if (selected) observer.observe(selected);
+    observer.observe(document.body);
+    window.addEventListener('scroll', syncSelectedRect, { passive: true });
+    window.addEventListener('resize', syncSelectedRect);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('scroll', syncSelectedRect);
+      window.removeEventListener('resize', syncSelectedRect);
+    };
+  }, [isPreview, selectedSectionKey, theme, pathname]);
+
   if (isAdmin) {
     return <>{children}</>;
   }
@@ -1269,32 +1311,6 @@ export default function StorefrontRuntime({
     }
   }
 
-  // Keep clicked section rect updated when selectedSectionKey changes or page scrolls
-  useEffect(() => {
-    if (!isPreview || !selectedSectionKey) {
-      setSelectedSectionRect(null);
-      return;
-    }
-    const syncSelectedRect = () => {
-      const el = sectionElementsRef.current.get(selectedSectionKey);
-      if (!el) return;
-      const r = el.getBoundingClientRect();
-      const label = el.getAttribute('data-nj-section-label') || selectedSectionKey;
-      setSelectedSectionRect({
-        key: selectedSectionKey,
-        label,
-        rect: { top: r.top, left: r.left, width: r.width, height: r.height },
-      });
-    };
-    syncSelectedRect();
-    window.addEventListener('scroll', syncSelectedRect, { passive: true });
-    window.addEventListener('resize', syncSelectedRect);
-    return () => {
-      window.removeEventListener('scroll', syncSelectedRect);
-      window.removeEventListener('resize', syncSelectedRect);
-    };
-  }, [isPreview, selectedSectionKey, theme]);
-
   const activeOverlaySection = studioMode === 'section' ? selectedSectionRect : null;
   const activeCompositeKey = activeOverlaySection ? `${pathname}::${activeOverlaySection.key}` : '';
   const activeOv = activeOverlaySection
@@ -1304,98 +1320,77 @@ export default function StorefrontRuntime({
     activeOverlaySection && selectedSectionKey === activeOverlaySection.key
   );
 
-  const startBottomResize = (e: React.MouseEvent) => {
-    if (!activeOverlaySection) return;
+  // Keep drag feedback local to the iframe. Commit one history entry on release.
+  const startSectionResize = (e: React.PointerEvent<HTMLDivElement>, vertical: boolean) => {
+    if (!activeOverlaySection || !e.isPrimary || e.button !== 0 || resizeDragRef.current) return;
+    const sectionKey = activeOverlaySection.key;
+    const el = sectionElementsRef.current.get(sectionKey);
+    if (!el) return;
     e.preventDefault();
     e.stopPropagation();
-    const targetKey = activeOverlaySection.key;
-    const el = sectionElementsRef.current.get(targetKey);
-    const baseH = el ? Math.round(el.getBoundingClientRect().height) : 220;
-    resizeDragRef.current = {
-      sectionKey: targetKey,
-      startY: e.clientY,
-      baseHeight: baseH,
-    };
+    const handle = e.currentTarget;
+    const id = e.pointerId;
+    const start = el.getBoundingClientRect();
+    const origin = vertical ? e.clientY : e.clientX;
+    const oldStyle = el.style.cssText;
+    const wasSized = el.hasAttribute('data-sized');
+    const oldSelection = document.body.style.userSelect;
+    const oldCursor = document.body.style.cursor;
+    const space = document.querySelector<HTMLElement>('[data-studio-resize-space]');
+    const oldSpace = space?.offsetHeight || 0;
+    const oldHeight = document.documentElement.scrollHeight;
+    const oldScroll = window.scrollY;
+    let value = '';
+    resizeDragRef.current = { sectionKey };
+    handle.setPointerCapture(id);
     document.body.style.userSelect = 'none';
-    document.body.style.cursor = 'ns-resize';
+    document.body.style.cursor = vertical ? 'ns-resize' : 'ew-resize';
 
-    const onMove = (mv: MouseEvent) => {
-      if (!resizeDragRef.current || resizeDragRef.current.startY === undefined || resizeDragRef.current.baseHeight === undefined) return;
-      const dy = mv.clientY - resizeDragRef.current.startY;
-      const nextH = Math.max(60, Math.min(1000, resizeDragRef.current.baseHeight + dy));
-      if (el) {
-        el.style.minHeight = `${nextH}px`;
-        const r = el.getBoundingClientRect();
-        setSelectedSectionRect((prev) =>
-          prev ? { ...prev, rect: { top: r.top, left: r.left, width: r.width, height: r.height } } : prev
-        );
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== id) return;
+      const delta = (vertical ? ev.clientY : ev.clientX) - origin;
+      if (!delta && !value) return;
+      if (vertical) {
+        value = Math.round(Math.max(60, Math.min(3000, start.height + delta))) + 'px';
+        applySectionHeight(el, value);
+      } else {
+        // Both margins change when resizing a centered section.
+        value = Math.round(Math.max(320, Math.min(document.documentElement.clientWidth, start.width + 2 * delta))) + 'px';
+        el.style.maxWidth = value;
+        el.style.marginLeft = el.style.marginRight = 'auto';
       }
-      postStudioEvent({
-        type: 'STUDIO_RESIZE_SECTION',
-        sectionKey: resizeDragRef.current.sectionKey,
-        pagePath: pathname,
-        minHeight: `${nextH}px`,
+      if (space) {
+        // Fractional zoom rounds scrollHeight and viewport dimensions differently.
+        const available = oldHeight - oldScroll - window.innerHeight;
+        const shrink = start.height - el.getBoundingClientRect().height;
+        space.style.height = Math.max(0, oldSpace + shrink - available + 8) + 'px';
+        if (window.scrollY !== oldScroll) window.scrollTo(0, oldScroll);
+      }
+    };
+    const end = (ev: PointerEvent) => {
+      if (ev.pointerId !== id) return;
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', end);
+      handle.removeEventListener('pointercancel', end);
+      handle.removeEventListener('lostpointercapture', end);
+      resizeDragRef.current = null;
+      document.body.style.userSelect = oldSelection;
+      document.body.style.cursor = oldCursor;
+      if (ev.type !== 'pointerup') {
+        el.style.cssText = oldStyle;
+        el.toggleAttribute('data-sized', wasSized);
+        if (space) space.style.height = oldSpace + 'px';
+        return;
+      }
+      if (value) postStudioEvent({
+        type: 'STUDIO_RESIZE_SECTION', sectionKey, pagePath: pathname,
+        ...(vertical ? {minHeight: value} : {maxWidth: value}),
       });
     };
-
-    const onUp = () => {
-      resizeDragRef.current = null;
-      document.body.style.userSelect = '';
-      document.body.style.cursor = '';
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
-    };
-
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
-  };
-
-  const startRightWidthResize = (e: React.MouseEvent) => {
-    if (!activeOverlaySection) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const targetKey = activeOverlaySection.key;
-    const el = sectionElementsRef.current.get(targetKey);
-    const baseW = el ? Math.round(el.getBoundingClientRect().width) : 1100;
-    resizeDragRef.current = {
-      sectionKey: targetKey,
-      startX: e.clientX,
-      baseWidth: baseW,
-    };
-    document.body.style.userSelect = 'none';
-    document.body.style.cursor = 'ew-resize';
-
-    const onMove = (mv: MouseEvent) => {
-      if (!resizeDragRef.current || resizeDragRef.current.startX === undefined || resizeDragRef.current.baseWidth === undefined) return;
-      const dx = mv.clientX - resizeDragRef.current.startX;
-      const nextW = Math.max(320, Math.min(1600, resizeDragRef.current.baseWidth + dx));
-      if (el) {
-        el.style.maxWidth = `${nextW}px`;
-        el.style.marginLeft = 'auto';
-        el.style.marginRight = 'auto';
-        const r = el.getBoundingClientRect();
-        setSelectedSectionRect((prev) =>
-          prev ? { ...prev, rect: { top: r.top, left: r.left, width: r.width, height: r.height } } : prev
-        );
-      }
-      postStudioEvent({
-        type: 'STUDIO_RESIZE_SECTION',
-        sectionKey: resizeDragRef.current.sectionKey,
-        pagePath: pathname,
-        maxWidth: `${nextW}px`,
-      });
-    };
-
-    const onUp = () => {
-      resizeDragRef.current = null;
-      document.body.style.userSelect = '';
-      document.body.style.cursor = '';
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
-    };
-
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+    handle.addEventListener('lostpointercapture', end);
   };
 
   // Free-placed block drag-to-move & corner-resize handlers
@@ -1640,6 +1635,8 @@ export default function StorefrontRuntime({
 
       {bottomBlocks.map(({ block, isDraft }) => renderInteractiveBlock(block, isDraft))}
 
+      {isPreview && selectedSectionKey && <div key={selectedSectionKey} data-studio-resize-space aria-hidden="true" />}
+
       {/* Free-Placed Mouse-Drawn Blocks (Exact X/Y Position & Size — controls show on click) */}
       {freeBlocks.map(({ block, isDraft }) => {
         const isBlockActive = isPreview && (selectedFreeBlockId === block.id || isDraft);
@@ -1772,7 +1769,7 @@ export default function StorefrontRuntime({
           data-nj-section-toolbar
           style={{
             position: 'fixed',
-            top: Math.max(4, activeOverlaySection.rect.top),
+            top: activeOverlaySection.rect.top,
             left: Math.max(4, activeOverlaySection.rect.left),
             width: Math.max(120, activeOverlaySection.rect.width - 8),
             height: Math.max(40, activeOverlaySection.rect.height),
@@ -1897,9 +1894,9 @@ export default function StorefrontRuntime({
 
           <div
             style={{ pointerEvents: 'auto' }}
-            onMouseDown={startBottomResize}
+            onPointerDown={(e) => startSectionResize(e, true)}
             title="Drag vertically to resize section height"
-            className="absolute -bottom-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-mono font-bold shadow-lg border border-indigo-200 cursor-ns-resize inline-flex items-center gap-1 select-none"
+            className="absolute touch-none bottom-0 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-mono font-bold shadow-lg border border-indigo-200 cursor-ns-resize inline-flex items-center gap-1 select-none"
           >
             <MoveVertical size={11} />
             <span>Resize ({Math.round(activeOverlaySection.rect.height)}px)</span>
@@ -1907,9 +1904,9 @@ export default function StorefrontRuntime({
 
           <div
             style={{ pointerEvents: 'auto' }}
-            onMouseDown={startRightWidthResize}
+            onPointerDown={(e) => startSectionResize(e, false)}
             title="Drag horizontally to resize section width"
-            className="absolute top-1/2 -right-3 -translate-y-1/2 px-2.5 py-1 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-mono font-bold shadow-lg border border-indigo-200 cursor-ew-resize inline-flex items-center gap-1 select-none whitespace-nowrap"
+            className="absolute touch-none top-1/2 right-0 -translate-y-1/2 px-2.5 py-1 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-mono font-bold shadow-lg border border-indigo-200 cursor-ew-resize inline-flex items-center gap-1 select-none whitespace-nowrap"
           >
             <MoveHorizontal size={11} />
             <span>{Math.round(activeOverlaySection.rect.width)}px</span>

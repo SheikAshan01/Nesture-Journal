@@ -162,7 +162,7 @@ def compute_district_coverage(db: Session, dist: GeoDistrict) -> Tuple[int, floa
         for m in fetched_mappings
     )
 
-    if matched_mappings or dist.scanStatus in ("NEWS_FOUND", "COVERED"):
+    if matched_mappings or (dist.geoMatchEvidence and dist.lastNewsPublishedAt):
         if diversity >= 2 and has_state_or_local and has_fresh_fetch and (matched_mappings or dist.lastSuccessAt):
             return diversity, max(confidence, 0.85), "COVERED"
         return diversity, max(confidence, 0.65), "NEWS_FOUND"
@@ -212,7 +212,7 @@ def sync_district_source_mappings(db: Session) -> Dict[str, int]:
         for m in db.query(DistrictSourceMapping).all()
     }
 
-    # Pre-index sources by stateCode so we never iterate 5,500+ sources x 802 districts
+    # Pre-index sources by stateCode so we never iterate every source for every district
     sources_by_state: Dict[str, List[NewsSource]] = {}
     national_sources: List[NewsSource] = []
     cross_state_sources: List[NewsSource] = []
@@ -331,7 +331,7 @@ def sync_district_source_mappings(db: Session) -> Dict[str, int]:
 
 
 def ensure_default_sources_and_mappings(db: Session) -> Dict[str, int]:
-    """Seed DEFAULT_INDIA_SOURCES plus 802 district + 240+ global wire feeds into NewsSource (1,100+ total) and sync mappings."""
+    """Seed DEFAULT_INDIA_SOURCES plus district and global wire feeds into NewsSource (1,100+ total) and sync mappings."""
     from app.db.models import GeoCountry
     from app.discovery.providers import DEFAULT_INDIA_SOURCES, build_district_and_global_wire_feeds
 

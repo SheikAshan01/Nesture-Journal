@@ -268,11 +268,6 @@ HISTORICAL_AND_RENAMED_BY_LGD: Dict[str, Dict[str, List[str]]] = {
     "78": {"aliases": ["East Delhi", "Mayur Vihar", "Anand Vihar"], "majorCities": ["Mayur Vihar", "Anand Vihar"]},
     "83": {"aliases": ["South Delhi", "Saket", "Vasant Kunj", "Hauz Khas"], "majorCities": ["Saket", "Vasant Kunj"]},
     "84": {"aliases": ["South West Delhi", "Dwarka"], "majorCities": ["Dwarka"]},
-    "671": {"aliases": ["Shahdara Delhi"], "majorCities": ["Shahdara", "Dilshad Garden", "Vivek Vihar"]},
-    "599": {"aliases": ["Mayyazhi"], "majorCities": ["Mahe"]},
-    "601": {"aliases": ["Yanam"], "majorCities": ["Yanam"]},
-    "778": {"aliases": ["Jodhpur Rural"], "majorCities": ["Jodhpur Gramin", "Bilara"]},
-    "783": {"aliases": ["Jaipur Rural"], "majorCities": ["Jaipur Gramin", "Chomu", "Shahpura"]},
     "44": {"aliases": [], "majorCities": ["Chandigarh", "Manimajra"]},
     "62": {"aliases": ["Gurgaon", "Millennium City", "Cyber City", "Dwarka Expressway"], "majorCities": ["Gurugram", "Gurgaon", "Sohna", "Manesar"]},
     "604": {"aliases": ["Mewat"], "majorCities": ["Nuh", "Taoru"]},
@@ -306,15 +301,15 @@ def seed_india_geography(db: Session, include_diff: bool = False) -> Dict[str, A
 
     # Build enrichment lookup from INDIA_STATES_AND_UTS
     state_meta: Dict[str, Dict] = {}
-    dist_meta: Dict[str, Dict] = {}
+    dist_meta: Dict[tuple[str, str], Dict] = {}
     for st in INDIA_STATES_AND_UTS:
         state_meta[_norm_geo_name(st["name"])] = st
         for al in st.get("aliases", []):
             state_meta[_norm_geo_name(al)] = st
         for d in st.get("districts", []):
-            dist_meta[_norm_geo_name(d["name"])] = d
+            dist_meta[str(st["lgdCode"]), _norm_geo_name(d["name"])] = d
             for al in d.get("aliases", []):
-                dist_meta[_norm_geo_name(al)] = d
+                dist_meta[str(st["lgdCode"]), _norm_geo_name(al)] = d
 
     states_added = 0
     states_updated = 0
@@ -383,7 +378,7 @@ def seed_india_geography(db: Session, include_diff: bool = False) -> Dict[str, A
         if not parent_state:
             continue
         active_dist_codes.add(dc)
-        dmeta = dist_meta.get(_norm_geo_name(dist["name"]), {})
+        dmeta = dist_meta.get((sc, _norm_geo_name(dist["name"])), {})
         extra_lgd = HISTORICAL_AND_RENAMED_BY_LGD.get(dc, {})
         merged_aliases = list(dict.fromkeys((dmeta.get("aliases") or []) + extra_lgd.get("aliases", [])))
         merged_cities = list(dict.fromkeys((dmeta.get("majorCities") or []) + extra_lgd.get("majorCities", [])))

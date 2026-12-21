@@ -16,6 +16,7 @@ interface StockQuote {
 
 export default function RealtyStocksTicker() {
   const { theme } = useTheme();
+  const [stamp,setStamp]=useState('Fetching market quotes…');
   const [stocks, setStocks] = useState<StockQuote[]>([]);
 
   useEffect(() => {
@@ -24,6 +25,7 @@ export default function RealtyStocksTicker() {
         .then((res) => res.json())
         .then((data) => {
           if (data?.stocks?.length) {
+            setStamp((data.source==='CACHE_FALLBACK'?'Cached · ':'Updated ')+new Date(data.fetchedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST');
             const mapped = data.stocks.map((s: any) => ({
               symbol: s.shortLabel || s.symbol || s.name.split(' ')[0],
               name: s.name,
@@ -32,9 +34,9 @@ export default function RealtyStocksTicker() {
               percentChange: s.percentChange,
             }));
             setStocks(mapped);
-          }
+          } else {setStocks([]);setStamp('Quotes unavailable');}
         })
-        .catch(() => {});
+        .catch(() => {setStocks([]);setStamp('Quotes unavailable');});
     };
 
     loadStocks();
@@ -63,7 +65,7 @@ export default function RealtyStocksTicker() {
             </span>
             <TrendingUp size={14} className="text-emerald-brand flex-shrink-0" />
             <span className="whitespace-nowrap tracking-tight font-serif text-[12px] sm:text-[13px]">
-              Realty Stocks
+              Realty Stocks<span className="hidden xl:block text-[9px] font-sans font-normal">{stamp}</span>
             </span>
             <span className="text-editorialBorder font-normal ml-1 hidden xs:inline">|</span>
           </div>
@@ -73,7 +75,7 @@ export default function RealtyStocksTicker() {
         <div className="flex-1 overflow-hidden relative min-w-0">
           {marqueeStocks.length === 0 ? (
             <div className="flex items-center space-x-6 py-1 text-editorialText-muted font-mono text-[11px]">
-              <span className="truncate">Fetching live NSE realty equities...</span>
+              <span className="truncate">{stamp}</span>
             </div>
           ) : (
             <div className="animate-ticker-marquee flex items-center space-x-4 sm:space-x-6 py-0.5">

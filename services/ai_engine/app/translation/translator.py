@@ -202,7 +202,7 @@ async def translate_to_english(
             translated_content=content,
             confidence_score=0.50,
             glossary_terms_used=[],
-            verification_issues=["Regional-language item requires AI provider key for verified English translation."],
+            verification_issues=["Original language preserved. An editor must check the English translation."],
             status="NEEDS_VERIFICATION",
         )
 

@@ -63,6 +63,7 @@ export function clearRateLimit(key: string): void {
 }
 
 export function getClientIp(req: Request): string {
+  if(process.env.VERCEL !== '1' && process.env.TRUST_PROXY !== 'true')return '127.0.0.1';
   const forwarded = req.headers.get('x-forwarded-for');
   if (forwarded) {
     const first = forwarded.split(',')[0]?.trim();

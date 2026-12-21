@@ -1,5 +1,7 @@
 # Local Setup & Operational Guide
 
+Read [Operations and migration notes](OPERATIONS.md) before updating an existing installation.
+
 Step-by-step instructions for running and evaluating Nesture Journal on your local development machine.
 
 ---
@@ -43,13 +45,14 @@ npm run db:status
 ## 4. Schema Sync & Seeding
 
 ```bash
-# Push Prisma schema to PostgreSQL
-npx prisma db push
+# Apply migrations on a fresh or baselined database
+npx prisma migrate deploy
 
 # Generate Prisma Client
 npx prisma generate
 
 # Populate database with editorial articles, taxonomies, and market demo data
+# First setup only. Set SEED_ADMIN_PASSWORD in the process environment.
 npm run prisma:seed
 ```
 
@@ -71,5 +74,5 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 1. Go to [http://localhost:3000/admin/login](http://localhost:3000/admin/login).
 2. Use credentials:
    - **Email**: `admin@nesturejournal.com`
-   - **Password**: `AdminPassword@2026!`
-3. Click **Authenticate Session** to enter the editorial management dashboard.
+   - **Password**: `<your private setup password>`
+3. Click **Sign In to Admin Console** to enter the editorial management dashboard.

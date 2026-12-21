@@ -9,9 +9,16 @@ export default function ContactPage() {
   const [submitted, setSubmitted] = useState(false);
   const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitted(true);
+    setBusy(true);setError('');
+    try {
+      const res=await fetch('/api/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(form)});
+      if(res.ok) setSubmitted(true); else setError((await res.json()).error);
+    } catch {setError('Unable to save your message. Please retry.');}
+    finally{setBusy(false);}
   };
 
   return (
@@ -66,7 +73,7 @@ export default function ContactPage() {
               <div className="py-12 text-center space-y-3">
                 <CheckCircle size={36} className="text-emerald-brand mx-auto" />
                 <h3 className="font-serif font-bold text-lg text-editorialText-primary">
-                  Message Dispatched
+                  Message received
                 </h3>
                 <p className="text-xs text-editorialText-secondary max-w-xs mx-auto">
                   Thank you for contacting Nesture Journal. Our editorial team will review your query promptly.
@@ -128,12 +135,13 @@ export default function ContactPage() {
                 </div>
 
                 <button
-                  type="submit"
+                  disabled={busy} type="submit"
                   className="w-full py-2.5 bg-emerald-brand hover:bg-emerald-hover text-white text-xs font-semibold rounded-lg shadow-sm transition flex items-center justify-center space-x-2"
                 >
                   <Send size={14} />
                   <span>Send Message</span>
                 </button>
+              {error && <p role="alert" className="text-red-700">{error}</p>}
               </form>
             )}
           </div>

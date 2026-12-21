@@ -19,23 +19,26 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 interface ArticlesPageProps {
-  searchParams?: {
+  searchParams?: Promise<{
     country?: string;
     state?: string;
     district?: string;
     category?: string;
     q?: string;
     page?: string;
-  };
+    lang?: string;
+    sort?: string;
+    period?: string;
+  }>;
 }
 
 export default async function ArticlesPage({ searchParams }: ArticlesPageProps) {
-  const countryFilter = (searchParams?.country || '').trim().toUpperCase();
-  const stateFilter = (searchParams?.state || '').trim();
-  const districtFilter = (searchParams?.district || '').trim();
-  const categoryFilter = (searchParams?.category || '').trim();
-  const qFilter = (searchParams?.q || '').trim();
-  const page = Math.max(1, parseInt(searchParams?.page || '1', 10) || 1);
+  const countryFilter = ((await searchParams)?.country || '').trim().toUpperCase();
+  const stateFilter = ((await searchParams)?.state || '').trim();
+  const districtFilter = ((await searchParams)?.district || '').trim();
+  const categoryFilter = ((await searchParams)?.category || '').trim();
+  const qFilter = ((await searchParams)?.q || '').trim();
+  const page = Math.max(1, parseInt((await searchParams)?.page || '1', 10) || 1);
   const limit = 18;
   const skip = (page - 1) * limit;
 
@@ -43,6 +46,10 @@ export default async function ArticlesPage({ searchParams }: ArticlesPageProps) 
     status: 'PUBLISHED',
     isDeleted: false,
   };
+  const filters=await searchParams;
+  const {lang='',sort='',period=''}=filters||{};
+  if(['en','ta','hi'].includes(lang)) where.originalLanguage=lang;
+  if(['1','7','30','365'].includes(period)) where.publicationDate={gte:new Date(Date.now()-Number(period)*86400000)};
   if (countryFilter) where.countryCode = countryFilter;
   if (stateFilter) where.stateName = stateFilter;
   if (districtFilter) where.districtName = districtFilter;
@@ -60,6 +67,7 @@ export default async function ArticlesPage({ searchParams }: ArticlesPageProps) 
   let totalCount = 0;
   let categories: Array<{ id: string; name: string; slug: string }> = [];
   let facetRows: Array<{
+    _count:{_all:number};
     countryCode: string | null;
     stateName: string | null;
     districtName: string | null;
@@ -75,7 +83,7 @@ export default async function ArticlesPage({ searchParams }: ArticlesPageProps) 
           category: true,
           author: true,
         },
-        orderBy: [{ isBreaking: 'desc' }, { publicationDate: 'desc' }, { updatedDate: 'desc' }],
+        orderBy: sort==='popular'?[{viewCount:'desc'},{id:'desc'}]:[{ isBreaking: 'desc' }, { publicationDate: 'desc' }, { updatedDate: 'desc' }],
         skip,
         take: limit,
       }),
@@ -84,9 +92,9 @@ export default async function ArticlesPage({ searchParams }: ArticlesPageProps) 
         select: { id: true, name: true, slug: true },
         orderBy: { name: 'asc' },
       }),
-      prisma.article.findMany({
+      prisma.article.groupBy({
         where: { status: 'PUBLISHED', isDeleted: false },
-        select: { countryCode: true, stateName: true, districtName: true },
+        by:['countryCode','stateName','districtName'],_count:{_all:true},
       }),
       prisma.geoCountry.findMany({
         where: { isActive: true },
@@ -113,7 +121,7 @@ export default async function ArticlesPage({ searchParams }: ArticlesPageProps) 
     countryNameMap.set(gc.iso2.toUpperCase(), gc.name.split(',')[0].trim());
   }
   countryNameMap.set('IN', 'India');
-  countryNameMap.set('GL', 'Global Markets');
+  countryNameMap.set('ZZ', 'Global Markets');
 
   // Build clean cascading Country -> State -> District hierarchy with live counts
   const countsMap = new Map<
@@ -131,12 +139,12 @@ export default async function ArticlesPage({ searchParams }: ArticlesPageProps) 
 
     if (!countsMap.has(cc)) countsMap.set(cc, { count: 0, states: new Map() });
     const ce = countsMap.get(cc)!;
-    ce.count += 1;
+    ce.count += row._count._all;
 
     if (!ce.states.has(st)) ce.states.set(st, { count: 0, districts: new Map() });
     const se = ce.states.get(st)!;
-    se.count += 1;
-    se.districts.set(dist, (se.districts.get(dist) || 0) + 1);
+    se.count += row._count._all;
+    se.districts.set(dist, (se.districts.get(dist) || 0) + row._count._all);
   }
 
   const hierarchyCountries: FilterHierarchyNode[] = [];
@@ -212,6 +220,9 @@ export default async function ArticlesPage({ searchParams }: ArticlesPageProps) 
     if (stateFilter) sp.set('state', stateFilter);
     if (districtFilter) sp.set('district', districtFilter);
     if (categoryFilter) sp.set('category', categoryFilter);
+    if(lang) sp.set('lang',lang);
+    if(period) sp.set('period',period);
+    if(sort) sp.set('sort',sort);
     if (qFilter) sp.set('q', qFilter);
     sp.set('page', String(targetPage));
     return `/articles?${sp.toString()}`;
@@ -294,6 +305,13 @@ export default async function ArticlesPage({ searchParams }: ArticlesPageProps) 
           initialQ={qFilter}
         />
 
+        <form className="flex flex-wrap items-center gap-3 text-sm py-4">
+          {Object.entries({country:countryFilter,state:stateFilter,district:districtFilter,category:categoryFilter,q:qFilter}).map(([key,val])=>val && <input key={key} type="hidden" name={key} value={val}/>)}
+          <select aria-label="Language" name="lang" defaultValue={lang} className="border rounded-lg p-2"><option value="">All languages</option><option value="ta">தமிழ்</option><option value="hi">हिन्दी</option><option value="en">English</option></select>
+          <select aria-label="Sort" name="sort" defaultValue={sort} className="border rounded-lg p-2"><option value="">Latest</option><option value="popular">Most read</option></select>
+          <select aria-label="Period" name="period" defaultValue={period} className="border rounded-lg p-2"><option value="">Any time</option><option value="1">24 hours</option><option value="7">7 days</option><option value="30">30 days</option><option value="365">One year</option></select>
+          <button className="bg-emerald-800 text-white rounded-lg px-5 py-2">Apply filters</button><Link href="/saved">Saved articles →</Link>
+        </form>
         {/* Articles Grid */}
         {articles.length === 0 ? (
           <div className="bg-white rounded-2xl border border-editorialBorder p-10 text-center space-y-2">

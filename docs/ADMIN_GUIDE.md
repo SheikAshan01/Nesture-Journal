@@ -8,9 +8,9 @@ The Nesture Journal Admin Dashboard provides staff editors and administrators wi
 
 1. Navigate to: `http://localhost:3000/admin/login`
 2. Authenticate using authorized editorial credentials:
-   - **Super Admin**: `admin@nesturejournal.com` / `AdminPassword@2026!`
-   - **Editor**: `editor@nesturejournal.com` / `AdminPassword@2026!`
-3. For local evaluation, click the convenient **Auto-fill Super Admin** button on the login form.
+   - **Super Admin**: `admin@nesturejournal.com` / `<your private setup password>`
+3. Enter the six-digit authenticator code if configured. Select **Sign In to Admin Console**.
+4. Open **Unpublished Articles** to select and publish drafts. **Audience & inbox** shows enquiries and queued mail.
 
 ---
 

@@ -72,3 +72,8 @@ Thumbs.db
 *.njsproj
 *.sln
 *.sw?
+
+/.next-prod/
+/.venv/
+.env.production
+.env.staging

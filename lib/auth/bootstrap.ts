@@ -1,4 +1,3 @@
-import bcrypt from 'bcryptjs';
 import prisma from '@/lib/db';
 
 const ALL_PERMISSIONS = [
@@ -44,42 +43,4 @@ export async function ensureDefaultAdminRole() {
   }
 
   return role;
-}
-
-export async function ensureDefaultTestAccount(identifier: string) {
-  const clean = identifier.toLowerCase().trim();
-  if (clean !== 'admin' && clean !== 'admin@nesturejournal.com') {
-    return;
-  }
-
-  const adminEmail = 'admin@nesturejournal.com';
-  const existing = await prisma.user.findUnique({ where: { email: adminEmail } });
-  if (existing) return;
-
-  const role = await ensureDefaultAdminRole();
-  const passwordHash = await bcrypt.hash('AdminPassword@2026!', 12);
-
-  const user = await prisma.user.create({
-    data: {
-      email: adminEmail,
-      name: 'admin',
-      passwordHash,
-      roleId: role.id,
-      isActive: true,
-    },
-  });
-
-  await prisma.author
-    .upsert({
-      where: { userId: user.id },
-      update: {},
-      create: {
-        userId: user.id,
-        name: 'admin',
-        slug: 'director-editorial',
-        roleTitle: 'Editor-in-Chief',
-        email: user.email,
-      },
-    })
-    .catch(() => {});
 }

@@ -1,13 +1,16 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Lock, User, AlertCircle, ArrowRight, ShieldCheck } from 'lucide-react';
 
 export default function AdminLoginPage() {
   const router = useRouter();
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   const [username, setUsername] = useState('');
+  const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -21,7 +24,7 @@ export default function AdminLoginPage() {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({ username, password, code }),
       });
 
       const data = await res.json();
@@ -37,12 +40,6 @@ export default function AdminLoginPage() {
       setError('A network error occurred. Please try again.');
       setLoading(false);
     }
-  };
-
-  const fillCredentials = (adminUser: string, adminPass: string) => {
-    setUsername(adminUser);
-    setPassword(adminPass);
-    setError('');
   };
 
   return (
@@ -77,7 +74,7 @@ export default function AdminLoginPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form method="post" onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label
                 htmlFor="admin-username"
@@ -91,6 +88,7 @@ export default function AdminLoginPage() {
                 </div>
                 <input
                   id="admin-username"
+                  disabled={!ready}
                   name="username"
                   type="text"
                   required
@@ -116,6 +114,7 @@ export default function AdminLoginPage() {
                 </div>
                 <input
                   id="admin-password"
+                  disabled={!ready}
                   name="password"
                   type="password"
                   required
@@ -128,33 +127,26 @@ export default function AdminLoginPage() {
               </div>
             </div>
 
+            <label className="block text-xs text-slate-300">
+              Authenticator code (if configured)
+              <input
+                className="block w-full mt-2 rounded-lg p-3 bg-[#0B1A30] border border-slate-700 text-white"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                autoComplete="one-time-code"
+                inputMode="numeric"
+                maxLength={6}
+              />
+            </label>
             <button
               type="submit"
-              disabled={loading}
+              disabled={!ready || loading}
               className="w-full mt-2 py-3 bg-gradient-to-r from-[#0284C7] to-[#0369A1] hover:from-[#0369A1] hover:to-[#075985] text-white font-bold text-sm rounded-xl shadow-lg shadow-sky-950/50 transition flex items-center justify-center space-x-2 disabled:opacity-50"
             >
               <span>{loading ? 'Signing In...' : 'Sign In to Admin Console'}</span>
               <ArrowRight size={16} />
             </button>
           </form>
-
-          {/* Single Admin Quick Access Helper */}
-          <div className="mt-6 pt-5 border-t border-[#1C3658]">
-            <div className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2.5 flex items-center justify-between">
-              <span>Admin Access</span>
-              <span className="text-[10px] text-[#38BDF8] font-mono">LOCAL CONSOLE</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => fillCredentials('admin', 'AdminPassword@2026!')}
-              className="w-full py-2 px-3 bg-[#152E50] hover:bg-[#1B3A64] text-gray-200 border border-[#22446E] rounded-lg text-xs font-medium text-left transition flex items-center justify-between"
-            >
-              <span>Auto-fill Admin</span>
-              <span className="text-[10px] bg-[#38BDF8]/20 text-[#38BDF8] px-2 py-0.5 rounded font-mono">
-                Admin Access
-              </span>
-            </button>
-          </div>
         </div>
 
         {/* Footer info */}

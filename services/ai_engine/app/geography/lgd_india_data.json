@@ -1,6 +1,6 @@
 {
-  "source": "LGD India (https://lgdirectory.gov.in/ official 2026-11-28 snapshot, 36 States/UTs & 790 Districts)",
-  "snapshotObservedOn": "2026-11-28",
+  "source": "LGD India via https://ramseraph.github.io/opendata/lgd/datasets/ (36 states/UTs, 790 districts)",
+  "snapshotObservedOn": "2026-12-08",
   "states": [
     {
       "lgdStateCode": "1",
@@ -4133,66 +4133,18 @@
       "lgdCode": "99",
       "lgdStateCode": "8",
       "name": "Dungarpur"
-    },
-    {
-      "lgdCode": "599",
-      "lgdStateCode": "34",
-      "name": "Mahe"
-    },
-    {
-      "lgdCode": "601",
-      "lgdStateCode": "34",
-      "name": "Yanam"
-    },
-    {
-      "lgdCode": "671",
-      "lgdStateCode": "7",
-      "name": "Shahdara"
-    },
-    {
-      "lgdCode": "769",
-      "lgdStateCode": "8",
-      "name": "Dudu"
-    },
-    {
-      "lgdCode": "771",
-      "lgdStateCode": "8",
-      "name": "Gangapur City"
-    },
-    {
-      "lgdCode": "773",
-      "lgdStateCode": "8",
-      "name": "Neem Ka Thana"
-    },
-    {
-      "lgdCode": "776",
-      "lgdStateCode": "8",
-      "name": "Anupgarh"
-    },
-    {
-      "lgdCode": "778",
-      "lgdStateCode": "8",
-      "name": "Jodhpur Gramin"
-    },
-    {
-      "lgdCode": "779",
-      "lgdStateCode": "8",
-      "name": "Sanchore"
-    },
-    {
-      "lgdCode": "780",
-      "lgdStateCode": "8",
-      "name": "Shahpura"
-    },
-    {
-      "lgdCode": "781",
-      "lgdStateCode": "8",
-      "name": "Kekri"
-    },
-    {
-      "lgdCode": "783",
-      "lgdStateCode": "8",
-      "name": "Jaipur Gramin"
     }
-  ]
+  ],
+  "references": {
+    "states": {
+      "sha256": "3a760944dab3b3ff8f22daf8c2e0ee40812bb75e3120daa12d00b9935d3567fa",
+      "size": 2495,
+      "url": "https://ramseraph.github.io/opendata/lgd/data/states.3a760944dab3b3ff.parquet"
+    },
+    "districts": {
+      "sha256": "8edd1bf95e5bfeec468c23075cc60360cab2b55d955a60e2e330462cfe84b97f",
+      "size": 10426,
+      "url": "https://ramseraph.github.io/opendata/lgd/data/districts.8edd1bf95e5bfeec.parquet"
+    }
+  }
 }

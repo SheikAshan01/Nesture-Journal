@@ -1,3 +1,4 @@
+import { TOTP } from 'otpauth';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import prisma from '@/lib/db';
@@ -9,13 +10,13 @@ import {
   createSession,
 } from '@/lib/auth/session';
 import { logAuditEvent } from '@/lib/auth/audit';
-import { ensureDefaultTestAccount } from '@/lib/auth/bootstrap';
 import { getClientIp } from '@/lib/security/rate-limit';
 
 const LoginSchema = z
   .object({
     username: z.string().trim().min(1).max(120).optional(),
     email: z.string().trim().min(1).max(254).optional(),
+    code: z.string().trim().max(6).optional(),
     password: z.string().min(1).max(200),
   })
   .refine((d) => Boolean(d.username || d.email), {
@@ -27,34 +28,30 @@ export async function POST(req: NextRequest) {
     const ip = getClientIp(req);
     const rateCheck = checkLoginRateLimit(ip);
 
-    if (!rateCheck.allowed) {
+    const failures = await prisma.auditLog.count({
+      where: { action: 'FAILED_LOGIN', ipAddress: ip, createdAt: { gt: new Date(Date.now() - 900000) } },
+    });
+    if (!rateCheck.allowed || failures >= 10) {
       return NextResponse.json(
         {
-          error: `Too many failed login attempts. Please wait ${rateCheck.retryAfterSec} seconds before trying again.`,
+          error: `Too many failed login attempts. Please wait ${rateCheck.retryAfterSec || 60} seconds before trying again.`,
         },
         {
           status: 429,
           headers: { 'Retry-After': String(rateCheck.retryAfterSec || 60) },
-        }
+        },
       );
     }
 
     const body = await req.json().catch(() => null);
     const parsed = LoginSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: 'Username and password are required.' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: 'Username and password are required.' }, { status: 400 });
     }
 
     const rawIdentifier = parsed.data.username || parsed.data.email || '';
     const cleanUsername = rawIdentifier.trim().toLowerCase();
     const password = parsed.data.password;
-
-    if (cleanUsername === 'admin' || cleanUsername === 'admin@nesturejournal.com') {
-      await ensureDefaultTestAccount(cleanUsername);
-    }
 
     const user = await prisma.user.findFirst({
       where: {
@@ -74,26 +71,36 @@ export async function POST(req: NextRequest) {
         details: { username: cleanUsername, reason: 'Invalid user or deactivated' },
         ipAddress: ip,
       });
-      return NextResponse.json(
-        { error: 'Invalid username or password.' },
-        { status: 401 }
-      );
+      return NextResponse.json({ error: 'Invalid username or password.' }, { status: 401 });
     }
 
     const isValid = await verifyPassword(password, user.passwordHash);
-    if (!isValid) {
+    const secret = process.env.ADMIN_TOTP_SECRET;
+    let mfaValid = !secret;
+    if (isValid && secret && /^\d{6}$/.test(parsed.data.code || '')) {
+      const now = Date.now();
+      const delta = new TOTP({ secret }).validate({ token: parsed.data.code!, timestamp: now, window: 1 });
+      if (delta !== null) {
+        const step = Math.floor(now / 30000) + delta;
+        const used = await prisma.auditLog.createMany({
+          data: [
+            { id: 'otp-' + user.id + '-' + step, userId: user.id, action: 'MFA_USED', entityType: 'User' },
+          ],
+          skipDuplicates: true,
+        });
+        mfaValid = used.count === 1;
+      }
+    }
+    if (!isValid || !mfaValid) {
       recordFailedLogin(ip);
       await logAuditEvent({
         userId: user.id,
         action: 'FAILED_LOGIN',
         entityType: 'User',
-        details: { username: cleanUsername, reason: 'Incorrect password' },
+        details: { username: cleanUsername, reason: 'Invalid sign-in credentials' },
         ipAddress: ip,
       });
-      return NextResponse.json(
-        { error: 'Invalid username or password.' },
-        { status: 401 }
-      );
+      return NextResponse.json({ error: 'Invalid username or password.' }, { status: 401 });
     }
 
     clearLoginRateLimit(ip);
@@ -120,9 +127,6 @@ export async function POST(req: NextRequest) {
     });
   } catch (error) {
     console.error('Login error:', error);
-    return NextResponse.json(
-      { error: 'An unexpected internal error occurred.' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'An unexpected internal error occurred.' }, { status: 500 });
   }
 }

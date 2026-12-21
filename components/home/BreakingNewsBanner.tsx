@@ -63,6 +63,9 @@ export default function BreakingNewsBanner() {
 
   useEffect(() => {
     if (paused || headlines.length <= 1) return;
+    // Keep the studio canvas still while editors measure and position sections.
+    if (window.self !== window.top && (new URLSearchParams(location.search).get('customize') === '1' ||
+      sessionStorage.getItem('nj_studio_preview') === '1')) return;
     const timer = setInterval(() => {
       setCurrentIndex((prev) => (prev === headlines.length - 1 ? 0 : prev + 1));
     }, 6000);

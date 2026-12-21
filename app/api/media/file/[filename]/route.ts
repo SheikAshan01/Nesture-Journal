@@ -33,10 +33,10 @@ const MIME_MAP: Record<string, string> = {
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { filename: string } }
+  { params }: { params: Promise<{ filename: string }> }
 ) {
   try {
-    const rawName = params?.filename || '';
+    const rawName = (await params).filename || '';
     const safeName = path.basename(rawName);
     if (!safeName || safeName !== rawName || !/^[a-zA-Z0-9._-]+$/.test(safeName)) {
       return NextResponse.json({ error: 'Invalid filename' }, { status: 400 });

@@ -29,24 +29,24 @@ test.describe('Responsive Design Matrix (320px to 1920px)', () => {
       await expect(page.locator('text=JOURNAL').first()).toBeVisible();
 
       // 3. Verify Realty Stocks
-      await expect(page.locator('text=Realty Stocks')).toBeVisible();
+      await expect(page.getByRole('main').getByText('Realty Stocks').first()).toBeVisible();
 
       // 4. Verify Breaking News
-      await expect(page.locator('text=BREAKING NEWS')).toBeVisible();
+      await expect(page.getByText(/^BREAKING( NEWS)?$/i).first()).toBeVisible();
 
       // 5. Verify Hero headline is visible
       await expect(page.locator('section h1').first()).toBeVisible();
 
       // 6. Verify Category Ribbon has visible categories
-      await expect(page.locator('h4:has-text("Residential")')).toBeVisible();
-      await expect(page.locator('h4:has-text("Commercial")')).toBeVisible();
+      await expect(page.locator('h4:has-text("Residential")').first()).toBeVisible();
+      await expect(page.locator('h4:has-text("Commercial")').first()).toBeVisible();
 
       // 7. Verify Latest Insights & Market Intelligence
-      await expect(page.locator('text=Latest Insights')).toBeVisible();
-      await expect(page.locator('text=Market Intelligence').first()).toBeVisible();
+      await expect(page.getByRole('heading',{name:'Latest Insights'}).first()).toBeVisible();
+      await expect(page.getByRole('heading',{name:'Market Intelligence'}).first()).toBeVisible();
 
       // 8. Verify Footer
-      await expect(page.locator('text=About Nesture Journal')).toBeVisible();
+      await expect(page.locator('footer').getByRole('link',{name:'About Us'})).toBeVisible();
       await expect(page.locator('text=© 2026 Nesture Journal. All Rights Reserved.')).toBeVisible();
     });
   }

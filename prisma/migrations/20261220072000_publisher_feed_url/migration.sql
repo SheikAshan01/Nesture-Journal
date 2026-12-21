@@ -1,0 +1,1 @@
+ALTER TABLE "PropertyPublisher" ADD COLUMN IF NOT EXISTS "feedUrl" TEXT;

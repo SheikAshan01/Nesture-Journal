@@ -1,6 +1,7 @@
-"""Celery Worker & 10-Minute Beat Scheduler Configuration."""
+"""Celery Worker & 10-minute Beat Scheduler Configuration."""
 
 from celery import Celery
+from celery.schedules import crontab
 from app.core.config import get_settings
 
 settings = get_settings()
@@ -21,15 +22,10 @@ celery_app.conf.update(
     worker_prefetch_multiplier=1,
     task_always_eager=settings.use_celery_eager,
     beat_schedule={
-        "india-real-estate-10min-discovery": {
+        "real-estate-10min-discovery": {
             "task": "app.celery_app.scheduled_discovery_task",
-            "schedule": float(settings.scrape_interval_seconds),
+            "schedule": crontab(minute="*/10"),
             "options": {"expires": max(60, int(settings.scrape_interval_seconds) - 30)},
-        },
-        "worldwide-real-estate-30min-validation": {
-            "task": "app.celery_app.scheduled_worldwide_validation_task",
-            "schedule": 1800.0,
-            "options": {"expires": 1500},
         },
     },
 )

@@ -56,16 +56,7 @@ export interface ExtendedPageCustomization extends PageCustomization {
   secondaryColor?: string;
 }
 
-export interface SectionCustomization {
-  hidden?: boolean;
-  order?: number;
-  backgroundColor?: string;
-  textColor?: string;
-  accentColor?: string;
-  paddingY?: string;
-  minHeight?: string;
-  borderRadius?: string;
-}
+export type { SectionCustomization } from '@/lib/theme';
 
 export function FigmaLayersSidebar({
   theme,

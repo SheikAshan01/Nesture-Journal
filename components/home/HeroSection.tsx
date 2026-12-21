@@ -262,6 +262,9 @@ export default function HeroSection() {
   // Smooth Auto-sliding Animation every 5.5s
   useEffect(() => {
     if (isPaused || manualPaused || slides.length <= 1) return;
+    // Keep the studio canvas still while editors measure and position sections.
+    if (window.self !== window.top && (new URLSearchParams(location.search).get('customize') === '1' ||
+      sessionStorage.getItem('nj_studio_preview') === '1')) return;
     const timer = setInterval(() => {
       setCurrentSlide((prev) => (prev + 1) % slides.length);
     }, 5500);

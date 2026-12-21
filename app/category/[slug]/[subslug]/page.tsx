@@ -10,23 +10,23 @@ import type { Metadata } from 'next';
 import { getSiteUrl } from '@/lib/seo/site-url';
 
 interface SubcategoryPageProps {
-  params: { slug: string; subslug: string };
+  params: Promise<{ slug: string; subslug: string }>;
 }
 
 export async function generateMetadata({ params }: SubcategoryPageProps): Promise<Metadata> {
   const category = await prisma.category.findUnique({
-    where: { slug: params.slug },
+    where: { slug: (await params).slug },
   });
   if (!category) return { title: 'Not Found' };
 
   const subcategory = await prisma.subcategory.findFirst({
-    where: { categoryId: category.id, slug: params.subslug },
+    where: { categoryId: category.id, slug: (await params).subslug },
   });
 
   const siteUrl = getSiteUrl();
   const title = `${subcategory?.name || 'Subcategory'} in ${category.name} | Nesture Journal`;
   const description = `Specialized real estate intelligence and regional news in ${subcategory?.name || category.name}.`;
-  const canonical = `${siteUrl}/category/${params.slug}/${params.subslug}`;
+  const canonical = `${siteUrl}/category/${(await params).slug}/${(await params).subslug}`;
 
   return {
     title,
@@ -53,15 +53,15 @@ export const revalidate = 0;
 
 export default async function SubcategoryPage({ params }: SubcategoryPageProps) {
   const category = await prisma.category.findUnique({
-    where: { slug: params.slug },
+    where: { slug: (await params).slug },
   });
   if (!category) notFound();
 
   const subcategory = await prisma.subcategory.findFirst({
-    where: { categoryId: category.id, slug: params.subslug },
+    where: { categoryId: category.id, slug: (await params).subslug },
     include: {
       articles: {
-        where: { status: 'PUBLISHED' },
+        where: { status: 'PUBLISHED', isDeleted: false },
         include: { author: true },
         orderBy: { publicationDate: 'desc' },
       },

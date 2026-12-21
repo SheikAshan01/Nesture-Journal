@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
     if (action === 'restore') {
       const restored = await prisma.article.update({
         where: { id: articleId },
-        data: { isDeleted: false },
+        data: { isDeleted: false, status:'DRAFT', editorialReadiness:'NEEDS_EDITORIAL_REVIEW', publicationDate:null },
       });
       await logAuditEvent({
         userId: auth.user.id,
@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
 
     const trashed = await prisma.article.update({
       where: { id: articleId },
-      data: { isDeleted: true },
+      data: { isDeleted: true, status:'DRAFT', editorialReadiness:'NEEDS_EDITORIAL_REVIEW', publicationDate:null },
     });
     await logAuditEvent({
       userId: auth.user.id,
@@ -108,7 +108,7 @@ export async function DELETE(request: NextRequest) {
     }
 
     await prisma.article.delete({
-      where: { id: articleId },
+      where: { id: articleId, isDeleted:true },
     });
     await logAuditEvent({
       userId: auth.user.id,

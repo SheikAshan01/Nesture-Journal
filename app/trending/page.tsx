@@ -22,7 +22,7 @@ export default async function TrendingPage() {
   try {
     articles = await prisma.article.findMany({
       where: {
-        status: 'PUBLISHED',
+        status: 'PUBLISHED', isDeleted: false,
         OR: [{ isTrending: true }, { viewCount: { gt: 0 } }],
       },
       include: { category: true, author: true },

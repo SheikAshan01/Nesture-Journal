@@ -435,8 +435,8 @@ WORLDWIDE_COUNTRIES: List[Dict[str, Any]] = [
         "name": "Turkey",
         "iso2": "TR",
         "iso3": "TUR",
-        "continent": "Europe",
-        "region": "Southern Europe",
+        "continent": "Asia",
+        "region": "Western Asia",
         "currencyCode": "TRY",
         "timeZone": "Europe/Istanbul",
         "isPrimary": False,
@@ -649,7 +649,7 @@ EXCLUDED_ISO2 = {"AQ", "BV", "HM", "GS", "TF", "UM"}
 
 _REGION_ISO_GROUPS: List[tuple[str, str, set[str]]] = [
     ("Asia", "Middle East", {"AE", "BH", "CY", "IL", "IQ", "IR", "JO", "KW", "LB", "OM", "PS", "QA", "SA", "SY", "TR", "YE"}),
-    ("Asia", "South Asia", {"AF", "BD", "BT", "IN", "IO", "LK", "MV", "NP", "PK"}),
+    ("Asia", "South Asia", {"AF", "BD", "BT", "IN", "LK", "MV", "NP", "PK"}),
     ("Asia", "East Asia", {"CN", "HK", "JP", "KP", "KR", "MN", "MO", "TW"}),
     ("Asia", "Southeast Asia", {"BN", "ID", "KH", "LA", "MM", "MY", "PH", "SG", "TH", "TL", "VN"}),
     ("Asia", "Central Asia", {"AM", "AZ", "GE", "KG", "KZ", "TJ", "TM", "UZ"}),
@@ -663,7 +663,7 @@ _REGION_ISO_GROUPS: List[tuple[str, str, set[str]]] = [
     ("South America", "South America", {"AR", "BO", "BR", "CL", "CO", "EC", "FK", "GF", "GY", "PE", "PY", "SR", "UY", "VE"}),
     ("Africa", "North Africa", {"DZ", "EG", "EH", "LY", "MA", "SD", "SS", "TN"}),
     ("Africa", "West Africa", {"BF", "BJ", "CI", "CV", "GH", "GM", "GN", "GW", "LR", "ML", "MR", "NE", "NG", "SH", "SL", "SN", "TG"}),
-    ("Africa", "East Africa", {"BI", "DJ", "ER", "ET", "KE", "KM", "MG", "MU", "MW", "MZ", "RE", "RW", "SC", "SO", "TZ", "UG", "YT", "ZM", "ZW"}),
+    ("Africa", "East Africa", {"IO", "BI", "DJ", "ER", "ET", "KE", "KM", "MG", "MU", "MW", "MZ", "RE", "RW", "SC", "SO", "TZ", "UG", "YT", "ZM", "ZW"}),
     ("Africa", "Central Africa", {"AO", "CD", "CF", "CG", "CM", "GA", "GQ", "ST", "TD"}),
     ("Africa", "Southern Africa", {"BW", "LS", "NA", "SZ", "ZA"}),
     ("Oceania", "Oceania", {"AS", "AU", "CC", "CK", "CX", "FJ", "FM", "GU", "KI", "MH", "MP", "NC", "NF", "NR", "NU", "NZ", "PF", "PG", "PN", "PW", "SB", "TK", "TO", "TV", "VU", "WF", "WS"}),

@@ -1,3 +1,8 @@
+if (process.env.NODE_ENV === 'production' || process.env.RESET_TEST_NEWS !== 'yes' ||
+    !['localhost','127.0.0.1'].includes(new URL(process.env.DATABASE_URL).hostname) ||
+    !new URL(process.env.DATABASE_URL).pathname.endsWith('_test')) {
+  throw new Error('News reset is restricted to explicitly selected local _test databases.');
+}
 const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
 

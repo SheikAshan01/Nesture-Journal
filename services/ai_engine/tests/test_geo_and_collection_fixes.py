@@ -230,7 +230,7 @@ def test_overseas_headline_priority_and_conflict_guard():
     assert st == "England" and city == "Manchester"
 
     st_gl, city_gl = extract_overseas_subdivision(
-        "GL",
+        "ZZ",
         "Central bank raises mortgage rates globally",
         "Housing market cools across regions.",
     )

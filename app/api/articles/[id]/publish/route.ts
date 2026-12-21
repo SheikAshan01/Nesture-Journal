@@ -17,13 +17,13 @@ const PublishToggleSchema = z.object({
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const auth = await requireApiAuth({ permission: 'article:publish' });
     if (auth.errorResponse) return auth.errorResponse;
 
-    const { id } = params;
+    const { id } = await params;
     const body = await req.json().catch(() => null);
     const parsed = PublishToggleSchema.safeParse(body);
     if (!parsed.success) {
@@ -33,7 +33,7 @@ export async function POST(
     const { action, countryCode, stateName, districtName, continent, categoryId } = parsed.data;
 
     const existing = await prisma.article.findUnique({ where: { id } });
-    if (!existing) {
+    if (!existing || existing.isDeleted) {
       return NextResponse.json({ error: 'Article not found' }, { status: 404 });
     }
 
@@ -82,6 +82,7 @@ export async function POST(
       where: { id },
       data: {
         status: newStatus,
+        scheduledPost: existing.status === 'SCHEDULED' ? {delete:true} : undefined,
         editorialReadiness,
         publicationDate: action === 'UNPUBLISH' ? null : publicationDate,
         countryCode: nextCountry,

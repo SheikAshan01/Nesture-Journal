@@ -1,3 +1,5 @@
+import {checkSavedDraft} from '@/lib/draft-checks';
+import {validEditorialInput} from '@/lib/editorial';
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import prisma from '@/lib/db';
@@ -20,8 +22,8 @@ export async function GET(req: NextRequest) {
     const isTrending = searchParams.get('trending');
     const isBreaking = searchParams.get('breaking');
     const query = searchParams.get('q');
-    const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10));
-    const limit = Math.min(5000, Math.max(1, parseInt(searchParams.get('limit') || '10', 10)));
+    const page = Math.max(1, Math.min(100000,parseInt(searchParams.get('page') || '1', 10)||1));
+    const limit = Math.min(200, Math.max(1, parseInt(searchParams.get('limit') || '10', 10)||10));
     const skip = (page - 1) * limit;
 
     const readiness = searchParams.get('readiness');
@@ -255,6 +257,8 @@ export async function POST(req: NextRequest) {
       realEstateCategory,
     } = body;
 
+    if(!validEditorialInput(status,body.originalLanguage,scheduledFor))
+      return NextResponse.json({error:'Check status, language and future publish time'},{status:400});
     if (!title || !shortDescription || !content || !categoryId) {
       return NextResponse.json(
         { error: 'Title, short description, content, and category are required.' },
@@ -284,9 +288,11 @@ export async function POST(req: NextRequest) {
     const sanitizedContent = sanitizeEditorialHtml(String(content));
 
     // Check duplicate title against existing published/draft articles
+    const exact = await prisma.article.findFirst({where:{title:{equals:title,mode:'insensitive'},isDeleted:false},select:{id:true}});
+    if(exact) return NextResponse.json({error:'Duplicate title'},{status:409});
     const existingArticles = await prisma.article.findMany({
       select: { title: true },
-      take: 200,
+      where:{isDeleted:false}, orderBy:{updatedDate:'desc'}, take: 200,
     });
     const dupCheck = isDuplicateTitle(title, existingArticles.map((a) => a.title));
     if (dupCheck.isDuplicate && dupCheck.similarity >= 0.95) {
@@ -304,6 +310,8 @@ export async function POST(req: NextRequest) {
       : title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
 
     // Ensure slug uniqueness
+    if (!customSlug && /[\u0900-\u097F\u0B80-\u0BFF]/.test(title)) slug = 'story-' + crypto.randomUUID();
+    if (!slug) slug = 'story-' + crypto.randomUUID();
     const slugExists = await prisma.article.findUnique({ where: { slug } });
     if (slugExists) {
       slug = `${slug}-${Date.now().toString().slice(-4)}`;
@@ -342,6 +350,8 @@ export async function POST(req: NextRequest) {
         categoryId,
         subcategoryId: subcategoryId || null,
         authorId,
+        originalLanguage:body.originalLanguage,
+        scheduledPost:status==='SCHEDULED'?{create:{scheduledFor:new Date(scheduledFor)}}:undefined,
         status,
         editorialReadiness: status === 'PUBLISHED' ? 'PUBLISHED' : 'NEEDS_EDITORIAL_REVIEW',
         readingTime,
@@ -375,17 +385,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Handle scheduled post
-    if (status === 'SCHEDULED' && scheduledFor) {
-      await prisma.scheduledPost.create({
-        data: {
-          articleId: article.id,
-          scheduledFor: new Date(scheduledFor),
-          status: 'PENDING',
-        },
-      });
-    }
-
+    await checkSavedDraft(article);
     await logAuditEvent({
       userId: user.id,
       action: 'ARTICLE_CREATE',

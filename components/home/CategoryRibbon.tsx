@@ -75,15 +75,12 @@ export default function CategoryRibbon() {
   const [countsLoaded, setCountsLoaded] = useState(false);
 
   useEffect(() => {
-    fetch('/api/articles?status=PUBLISHED&limit=1000', { cache: 'no-store' })
+    fetch('/api/categories', { cache: 'no-store' })
       .then((res) => res.json())
       .then((data) => {
-        if (Array.isArray(data?.articles)) {
-          const counts: Record<string, number> = {};
-          for (const art of data.articles) {
-            const slug = (art?.category?.slug || 'general').toLowerCase();
-            counts[slug] = (counts[slug] || 0) + 1;
-          }
+        if (Array.isArray(data?.categories)) {
+          const counts:Record<string,number>={};
+          for (const cat of data.categories) counts[cat.slug]=cat._count.articles;
           setSectorCounts(counts);
         }
       })

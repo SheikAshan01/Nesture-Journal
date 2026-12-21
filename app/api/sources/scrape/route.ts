@@ -73,7 +73,8 @@ export async function GET(req: NextRequest) {
 
     const unpublishedCount = await prisma.article.count({
       where: {
-        status: { not: 'PUBLISHED' },
+        status: { in: ["DRAFT", "PENDING_APPROVAL", "SCHEDULED"] },
+        relevanceStatus: { not: "IRRELEVANT" },
         isDeleted: false,
       },
     });
@@ -87,7 +88,7 @@ export async function GET(req: NextRequest) {
       status: 'active',
       engine: USE_PYTHON_AI_ENGINE ? 'python-india-ai' : 'legacy-worldwide-rss',
       usePythonAiEngine: USE_PYTHON_AI_ENGINE,
-      scheduleInterval: 'Every 5 minutes',
+      scheduleInterval: 'Every 10 minutes',
       lastScrapeTime,
       unpublishedCount,
       activeSources: WORLDWIDE_FEEDS.map((f) => ({ name: f.name, region: f.region, url: f.url })),

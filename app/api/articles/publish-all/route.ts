@@ -1,3 +1,6 @@
+import { checkDrafts } from '@/lib/draft-checks';
+import { createHash } from 'node:crypto';
+import { z } from 'zod';
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import prisma from '@/lib/db';
@@ -10,29 +13,38 @@ export async function POST(req: NextRequest) {
     const auth = await requireApiAuth({ permission: 'article:publish' });
     if (auth.errorResponse) return auth.errorResponse;
 
-    let categorySlug = '';
-    try {
-      const body = await req.json();
-      categorySlug = typeof body?.categorySlug === 'string' ? body.categorySlug.trim().slice(0, 120) : '';
-    } catch {}
-
-    const where: any = {
+    const parsed = z
+      .object({ categorySlug: z.string().max(150), confirmation: z.string().optional() })
+      .strict()
+      .safeParse(await req.json().catch(() => null));
+    if (!parsed.success) return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
+    const { categorySlug, confirmation } = parsed.data;
+    const where = {
       isDeleted: false,
-      status: { not: 'PUBLISHED' },
+      status: { in: ['DRAFT', 'PENDING_APPROVAL'] },
+      relevanceStatus: 'RELEVANT',
+      processingJobs: { some: { jobType: 'DRAFT_CHECK', status: 'PASSED' } },
+      ...(categorySlug ? { category: { slug: categorySlug } } : {}),
     };
-
-    if (categorySlug) {
-      where.category = { slug: categorySlug };
-    }
-
-    const now = new Date();
-    const result = await prisma.article.updateMany({
+    const batch = await prisma.article.findMany({
       where,
-      data: {
-        status: 'PUBLISHED',
-        editorialReadiness: 'PUBLISHED',
-        publicationDate: now,
-      },
+      select: { id: true, updatedDate: true },
+      orderBy: { id: 'asc' },
+      take: 100,
+    });
+    const latest = await checkDrafts(batch.map((x) => x.id));
+    const eligible = batch.filter((x) =>
+      latest.some((y) => y.id === x.id && y.passed && +y.updatedDate === +x.updatedDate),
+    );
+    const fingerprint = createHash('sha256')
+      .update(JSON.stringify([categorySlug, eligible]))
+      .digest('hex');
+    if (!confirmation) return NextResponse.json({ count: eligible.length, confirmation: fingerprint });
+    if (!eligible.length || fingerprint !== confirmation)
+      return NextResponse.json({ error: 'Selection changed. Review again.' }, { status: 409 });
+    const result = await prisma.article.updateMany({
+      where: { ...where, OR: eligible },
+      data: { status: 'PUBLISHED', editorialReadiness: 'PUBLISHED', publicationDate: new Date() },
     });
 
     await logAuditEvent({

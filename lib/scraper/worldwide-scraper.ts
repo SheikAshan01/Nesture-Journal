@@ -1,3 +1,4 @@
+import {checkSavedDraft} from '@/lib/draft-checks';
 import prisma from '@/lib/db';
 import { sanitizeEditorialHtml } from '@/lib/security/sanitize';
 
@@ -835,6 +836,7 @@ export async function scrapeWorldwideFeeds(): Promise<{
           });
 
           inserted++;
+          await checkSavedDraft(created);
           feedInserted.push(created);
         }
 

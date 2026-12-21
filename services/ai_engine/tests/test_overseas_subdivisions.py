@@ -28,10 +28,12 @@ def test_overseas_subdivision_extraction_defaults_and_isolation():
     assert city is None
 
     st, city = extract_overseas_subdivision("SG", "New REIT guidelines issued nationally")
-    assert st == "Central Region"
-    assert city == "Singapore City"
+    assert (st, city) == (None, None)
+    assert extract_overseas_subdivision("US", "National property prices rise") == (None, None)
+    assert extract_overseas_subdivision("US", "California housing demand grows") == ("California", None)
+    assert extract_overseas_subdivision("ZW", "New mortgage rules") == (None, None)
 
-    st, city = extract_overseas_subdivision("GL", "Luxury prime villas surge across London and Canary Wharf")
+    st, city = extract_overseas_subdivision("ZZ", "Luxury prime villas surge across London and Canary Wharf")
     assert st == "England"
     assert city in ("Canary Wharf", "London")
 

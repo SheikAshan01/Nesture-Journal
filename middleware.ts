@@ -6,6 +6,16 @@ import { NextRequest, NextResponse } from 'next/server';
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+  if (pathname.startsWith('/api/') && !['GET','HEAD','OPTIONS'].includes(request.method)) {
+    const origin = request.headers.get('origin');
+    const allowed = process.env.APP_URL?.replace(/\/$/, '');
+    if (request.headers.get('sec-fetch-site') === 'cross-site' ||
+        (origin && origin !== allowed && origin !== request.nextUrl.origin &&
+          origin !== request.nextUrl.protocol + '//' + request.headers.get('host'))) {
+      return NextResponse.json({error:'Invalid request origin'}, {status:403});
+    }
+  }
+
   if (pathname.startsWith('/uploads/')) {
     const filePart = pathname.slice('/uploads/'.length);
     if (filePart && !filePart.includes('/') && !filePart.includes('..')) {

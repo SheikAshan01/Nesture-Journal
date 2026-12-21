@@ -247,16 +247,20 @@ export default function ThemeProvider({
   }, [pathname]);
 
   useEffect(() => {
+    const embedded = window.parent !== window && (new URLSearchParams(location.search).get('customize') === '1' ||
+      sessionStorage.getItem('nj_studio_preview') === '1');
+    let receivedDraft = false;
+    let disposed = false;
     // 1. Fetch live theme from database API with no-store cache
     fetch('/api/theme', { cache: 'no-store' })
       .then((res) => res.json())
       .then((data) => {
-        if (data?.theme) {
+        if (!disposed && !receivedDraft && data?.theme) {
           const normalized = normalizeTheme(data.theme);
           setTheme(normalized);
           applyThemeToDOM(normalized);
           try {
-            localStorage.setItem('nesture_theme', JSON.stringify(normalized));
+            if (!embedded) localStorage.setItem('nesture_theme', JSON.stringify(normalized));
           } catch {}
         }
       })
@@ -275,7 +279,7 @@ export default function ThemeProvider({
     };
 
     window.addEventListener('nesture_theme_change', handleSync);
-    window.addEventListener('storage', handleSync);
+    if (!embedded) window.addEventListener('storage', handleSync);
 
     const applyIncomingStudioPayload = (payload: any) => {
       if (!payload || typeof payload !== 'object') return;
@@ -325,6 +329,9 @@ export default function ThemeProvider({
     };
 
     const handleWindowMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return;
+      if (embedded && event.source !== window.parent) return;
+      if (event.data?.type === 'THEME_UPDATE') receivedDraft = true;
       applyIncomingStudioPayload(event.data);
     };
     window.addEventListener('message', handleWindowMessage);
@@ -334,11 +341,12 @@ export default function ThemeProvider({
     try {
       bc = new BroadcastChannel('nesture_theme_channel');
       bc.onmessage = (event) => {
-        applyIncomingStudioPayload(event.data);
+        if (!embedded) applyIncomingStudioPayload(event.data);
       };
     } catch {}
 
     return () => {
+      disposed = true;
       window.removeEventListener('nesture_theme_change', handleSync);
       window.removeEventListener('storage', handleSync);
       window.removeEventListener('message', handleWindowMessage);
@@ -362,9 +370,10 @@ export default function ThemeProvider({
         studioMode,
       }}
     >
+      {pathname?.startsWith('/admin') ? children : (
       <Suspense fallback={children}>
         <StorefrontRuntime theme={theme}>{children}</StorefrontRuntime>
-      </Suspense>
+      </Suspense>)}
     </ThemeContext.Provider>
   );
 }

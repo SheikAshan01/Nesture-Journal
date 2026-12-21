@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   try {
     const articles = await prisma.article.findMany({
-      where: { status: 'PUBLISHED' },
+      where: { status: 'PUBLISHED', isDeleted: false },
       include: { category: true, author: true },
       orderBy: { publicationDate: 'desc' },
       take: 30,

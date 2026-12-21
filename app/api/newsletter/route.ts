@@ -1,3 +1,4 @@
+import { getSiteUrl } from '@/lib/seo/site-url';
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { z } from 'zod';
@@ -21,7 +22,10 @@ export async function GET(req: NextRequest) {
     const format = searchParams.get('format');
 
     const subscribers = await prisma.newsletterSubscriber.findMany({
-      orderBy: { createdAt: 'desc' },
+      select: { id: true, email: true, status: true, consentGiven: true, createdAt: true },
+      take: format === 'csv' ? 5000 : 50,
+      skip: Math.max(0, Math.min(100000, Number.parseInt(searchParams.get('offset') || '0') || 0)),
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
 
     if (format === 'csv') {
@@ -33,7 +37,7 @@ export async function GET(req: NextRequest) {
             escapeCsvCell(s.status),
             escapeCsvCell(s.consentGiven),
             escapeCsvCell(s.createdAt.toISOString()),
-          ].join(',')
+          ].join(','),
         )
         .join('\n');
 
@@ -42,11 +46,15 @@ export async function GET(req: NextRequest) {
           'Content-Type': 'text/csv; charset=utf-8',
           'Content-Disposition': 'attachment; filename="subscribers.csv"',
           'X-Content-Type-Options': 'nosniff',
+          'Cache-Control': 'private, no-store',
         },
       });
     }
 
-    return NextResponse.json({ subscribers, total: subscribers.length });
+    return NextResponse.json(
+      { subscribers, total: await prisma.newsletterSubscriber.count() },
+      { headers: { 'Cache-Control': 'private, no-store' } },
+    );
   } catch (error) {
     console.error('Newsletter get error:', error);
     return safeServerError('Failed to retrieve subscribers');
@@ -60,57 +68,102 @@ export async function POST(req: NextRequest) {
     if (!rate.allowed) {
       return NextResponse.json(
         { error: 'Too many subscription attempts. Please try again later.' },
-        { status: 429, headers: { 'Retry-After': String(rate.retryAfterSec) } }
+        { status: 429, headers: { 'Retry-After': String(rate.retryAfterSec) } },
       );
     }
 
     const body = await req.json().catch(() => null);
     const parsed = SubscribeSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: 'Please enter a valid email address.' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: 'Please enter a valid email address.' }, { status: 400 });
     }
 
     const cleanEmail = parsed.data.email.toLowerCase();
-    const existing = await prisma.newsletterSubscriber.findUnique({
-      where: { email: cleanEmail },
-    });
-
-    if (existing) {
-      if (existing.status === 'UNSUBSCRIBED') {
-        await prisma.newsletterSubscriber.update({
-          where: { email: cleanEmail },
-          data: { status: 'ACTIVE' },
-        });
-        return NextResponse.json({
-          success: true,
-          message: 'Welcome back! Your newsletter subscription has been reactivated.',
-        });
-      }
-      return NextResponse.json({
-        success: true,
-        message: 'You are already subscribed to Nesture Journal updates.',
-      });
-    }
-
-    const token = crypto.randomBytes(24).toString('hex');
-    await prisma.newsletterSubscriber.create({
-      data: {
-        email: cleanEmail,
+    await prisma.$transaction(async (tx) => {
+      const token = crypto.randomBytes(32).toString('hex');
+      const data = {
         token,
-        status: 'ACTIVE',
-        consentGiven: true,
+        consentGiven: false,
+        status: 'PENDING',
+        confirmUntil: new Date(Date.now() + 86400000),
+      };
+      const existing = await tx.newsletterSubscriber.findUnique({ where: { email: cleanEmail } });
+      if (
+        existing?.status === 'ACTIVE' ||
+        (existing?.confirmUntil && +existing.confirmUntil > Date.now() + 86100000)
+      )
+        return;
+      await tx.newsletterSubscriber.upsert({
+        where: { email: cleanEmail },
+        create: { email: cleanEmail, ...data },
+        update: data,
+      });
+      await tx.mailJob.create({
+        data: {
+          recipient: cleanEmail,
+          subject: 'Confirm Nesture Journal subscription',
+          kind: 'CONFIRM',
+          body:
+            'Confirm your subscription within 24 hours. Ignore this email if you did not request it.\n' +
+            getSiteUrl() +
+            '/newsletter?action=confirm#' +
+            token,
+        },
+      });
+    });
+    return NextResponse.json({ success: true, message: 'Check your email to confirm.' });
+  } catch {
+    return safeServerError('Unable to process subscription');
+  }
+}
+
+export async function PATCH(req: NextRequest) {
+  const parsed = z
+    .object({ action: z.enum(['confirm', 'unsubscribe']), token: z.string().min(24).max(160) })
+    .safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: 'Invalid link' }, { status: 400 });
+  const { action, token } = parsed.data;
+  const confirm = action === 'confirm';
+  const changed = await prisma.$transaction(async (tx) => {
+    const user = await tx.newsletterSubscriber.findUnique({ where: { token } });
+    if (!user) return false;
+    const next = crypto.randomBytes(32).toString('hex');
+    const updated = await tx.newsletterSubscriber.updateMany({
+      where: {
+        token,
+        status: confirm ? 'PENDING' : 'ACTIVE',
+        ...(confirm ? { confirmUntil: { gt: new Date() } } : {}),
+      },
+      data: {
+        status: confirm ? 'ACTIVE' : 'UNSUBSCRIBED',
+        consentGiven: confirm,
+        confirmUntil: null,
+        token: next,
       },
     });
-
-    return NextResponse.json({
-      success: true,
-      message: 'Thank you for subscribing to Nesture Journal market insights!',
-    });
-  } catch (error) {
-    console.error('Newsletter subscribe error:', error);
-    return safeServerError('Failed to process subscription');
-  }
+    if (updated.count && confirm)
+      await tx.mailJob.create({
+        data: {
+          recipient: user.email,
+          subject: 'Welcome to Nesture Journal',
+          kind: 'WELCOME',
+          body:
+            'Thank you for subscribing.\nUnsubscribe at ' +
+            getSiteUrl() +
+            '/newsletter?action=unsubscribe#' +
+            next,
+        },
+      });
+    return !!updated.count;
+  });
+  return NextResponse.json(
+    {
+      message: changed
+        ? confirm
+          ? 'Subscription confirmed.'
+          : 'You have unsubscribed.'
+        : 'Invalid or expired link.',
+    },
+    { status: changed ? 200 : 400 },
+  );
 }

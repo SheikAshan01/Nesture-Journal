@@ -28,6 +28,16 @@ import {
   MapPin,
 } from 'lucide-react';
 
+function ArticleThumbnail({article}:{article:{featuredImage?:string|null;imageAlt?:string|null;title:string;imageStatus?:string}}){
+  const [failed, setFailed] = useState(false);
+  const image = article.featuredImage;
+  const review=article.imageStatus==='RIGHTS_REVIEW_REQUIRED';
+  if(!image||failed||review||/photo-1486406146926-c627a92ad1ab|photo-1545324418-cc1a3fa10c00/.test(image)){
+    return <span className="flex w-full h-full items-center justify-center text-center text-xs font-semibold text-slate-500 bg-slate-100">{review?'Image Rights Review':'No Verified Image'}</span>;
+  }
+  return <img src={image} alt={article.imageAlt||article.title} referrerPolicy="no-referrer" onError={()=>setFailed(true)} className="w-full h-full object-cover"/>;
+}
+
 function ArticlesDeskContent() {
   const searchParams = useSearchParams();
   const statusParam = searchParams.get('status') || '';
@@ -51,7 +61,7 @@ function ArticlesDeskContent() {
       ? 'UNPUBLISHED'
       : 'ALL'
   );
-  const [readinessFilter, setReadinessFilter] = useState('');
+  const [storyFilter, setStoryFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [actionMessage, setActionMessage] = useState('');
@@ -74,8 +84,10 @@ function ArticlesDeskContent() {
     setPage(1);
   }, [statusParam]);
 
-  const fetchArticles = (targetPage = page) => {
-    setLoading(true);
+  const lastRequest = React.useRef(0);
+  const fetchArticles = (targetPage = page, silent = false) => {
+    const request = ++lastRequest.current;
+    if (!silent) setLoading(true);
     let url = `/api/articles?limit=${pageSize}&page=${targetPage}`;
     if (selectedCategory) url += `&category=${selectedCategory}`;
     if (filterCountry) url += `&country=${encodeURIComponent(filterCountry)}`;
@@ -83,40 +95,20 @@ function ArticlesDeskContent() {
     if (filterDistrict) url += `&district=${encodeURIComponent(filterDistrict)}`;
     if (activeTab === 'PUBLISHED') url += `&status=PUBLISHED`;
     if (activeTab === 'UNPUBLISHED') url += `&status=UNPUBLISHED`;
-    if (readinessFilter === 'IRRELEVANT') {
+    if (storyFilter === 'IRRELEVANT') {
       url += `&relevance=IRRELEVANT&includeIrrelevant=true`;
-    } else if (readinessFilter === 'ARCHIVED') {
+    } else if (storyFilter === 'ARCHIVED') {
       url = `/api/articles?limit=${pageSize}&page=${targetPage}&status=ARCHIVED&includeIrrelevant=true`;
-    } else if (readinessFilter === 'PUB_VERIFIED') {
-      url = `/api/articles?limit=${pageSize}&page=${targetPage}&status=PUBLISHED&sourceStatus=FULL_SOURCE&relevance=RELEVANT`;
-    } else if (readinessFilter === 'PUB_PARTIAL') {
-      url = `/api/articles?limit=${pageSize}&page=${targetPage}&status=PUBLISHED&sourceStatus=PARTIAL_SOURCE`;
-    } else if (readinessFilter === 'PUB_NEEDS_REVIEW') {
-      url = `/api/articles?limit=${pageSize}&page=${targetPage}&status=PUBLISHED&readiness=NEEDS_EDITORIAL_REVIEW`;
-    } else if (readinessFilter === 'MISSING_ATTRIBUTION') {
-      url += `&auditFilter=MISSING_ATTRIBUTION`;
-    } else if (readinessFilter === 'SOURCE_UNAVAILABLE') {
-      url += `&auditFilter=SOURCE_UNAVAILABLE`;
-    } else if (readinessFilter === 'EXTRACTION_FAILED') {
-      url += `&auditFilter=EXTRACTION_FAILED`;
-    } else if (readinessFilter === 'DRAFT_PENDING_RECOVERY') {
-      url = `/api/articles?limit=${pageSize}&page=${targetPage}&auditFilter=DRAFT_PENDING_RECOVERY`;
-    } else if (readinessFilter === 'NUMERIC_MISMATCH') {
-      url += `&auditFilter=NUMERIC_MISMATCH`;
-    } else if (readinessFilter === 'UNSUPPORTED_CLAIM') {
-      url += `&auditFilter=UNSUPPORTED_CLAIM`;
-    } else if (readinessFilter === 'IMAGE_RIGHTS_REVIEW') {
-      url += `&auditFilter=IMAGE_RIGHTS_REVIEW`;
-    } else if (readinessFilter === 'PARTIAL_SOURCE') {
-      url += `&sourceStatus=PARTIAL_SOURCE`;
-    } else if (readinessFilter) {
-      url += `&readiness=${encodeURIComponent(readinessFilter)}`;
     }
     if (searchQuery) url += `&q=${encodeURIComponent(searchQuery)}`;
 
     fetch(url, { cache: 'no-store' })
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok) throw new Error('Could not load articles');
+        return res.json();
+      })
       .then((data) => {
+        if (request !== lastRequest.current) return;
         const list = data.articles || [];
         setArticles(list);
         setTotalArticles(data.pagination?.total ?? list.length);
@@ -124,6 +116,7 @@ function ArticlesDeskContent() {
         setLoading(false);
       })
       .catch((err) => {
+        if (request !== lastRequest.current) return;
         console.error(err);
         setLoading(false);
       });
@@ -156,7 +149,7 @@ function ArticlesDeskContent() {
   useEffect(() => {
     setJumpPageInput(String(page));
     fetchArticles(page);
-  }, [selectedCategory, filterCountry, filterState, filterDistrict, readinessFilter, activeTab, page, pageSize]);
+  }, [selectedCategory, filterCountry, filterState, filterDistrict, storyFilter, activeTab, page, pageSize]);
 
   useEffect(() => {
     if (!previewArticle) return;
@@ -167,56 +160,16 @@ function ArticlesDeskContent() {
     return () => window.removeEventListener('keydown', onKey);
   }, [previewArticle]);
 
-  // Auto-scrape on legacy serverless mode if Unpublished queue is empty on first visit;
-  // when Python AI Engine is enabled, Celery Beat handles the 10-minute cycle.
+  // Only the scheduler starts collection. Browser tabs refresh the queue.
   useEffect(() => {
     if (activeTab !== 'UNPUBLISHED') return;
-    const autoScrapeIfEmpty = async () => {
-      try {
-        const statusRes = await fetch('/api/sources/scrape', { cache: 'no-store' });
-        const statusData = await statusRes.json().catch(() => null);
-        if (statusData?.usePythonAiEngine) {
-          return;
-        }
-        const res = await fetch('/api/articles?status=UNPUBLISHED&limit=1', { cache: 'no-store' });
-        const data = await res.json();
-        if (Array.isArray(data?.articles) && data.articles.length === 0) {
-          setIsScraping(true);
-          const scrapeRes = await fetch('/api/sources/scrape', { method: 'POST', credentials: 'include' });
-          if (scrapeRes.ok) {
-            fetchArticles();
-            fetchCounts();
-          }
-          setIsScraping(false);
-        }
-      } catch {
-        setIsScraping(false);
-      }
-    };
-    autoScrapeIfEmpty();
-
-    const interval = setInterval(() => {
-      fetch('/api/sources/scrape', { cache: 'no-store' })
-        .then((r) => r.json())
-        .then((statusData) => {
-          if (statusData?.usePythonAiEngine) {
-            fetchArticles();
-            fetchCounts();
-            return null;
-          }
-          return fetch('/api/sources/scrape', { method: 'POST', credentials: 'include' });
-        })
-        .then((r) => {
-          if (r && r.ok) {
-            fetchArticles();
-            fetchCounts();
-          }
-        })
-        .catch(() => {});
-    }, 5 * 60 * 1000);
-
-    return () => clearInterval(interval);
-  }, [activeTab]);
+    if (previewArticle) return;
+    const id = setInterval(() => {
+      fetchArticles(page, true);
+      fetchCounts();
+    }, 600000);
+    return ()=>clearInterval(id);
+  }, [activeTab,page,pageSize,selectedCategory,filterCountry,filterState,filterDistrict,storyFilter,searchQuery,previewArticle]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -250,6 +203,7 @@ function ArticlesDeskContent() {
   };
 
   const [isPublishing, setIsPublishing] = useState(false);
+  const [bulk,setBulk] = useState({confirmation:'',count:0});
   const [publishConfirm, setPublishConfirm] = useState<{
     mode: 'single' | 'all';
     id?: string;
@@ -292,7 +246,7 @@ function ArticlesDeskContent() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
-          body: JSON.stringify({ categorySlug: selectedCategory || '' }),
+          body: JSON.stringify({ categorySlug: selectedCategory || '', confirmation:bulk.confirmation }),
         });
         if (res.status === 401) {
           setActionMessage('Session expired. Redirecting to login...');
@@ -508,17 +462,17 @@ function ArticlesDeskContent() {
               <div className="flex items-center space-x-2 flex-wrap gap-y-1">
                 <span className="inline-flex items-center space-x-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold px-2.5 py-0.5 rounded-full">
                   <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                  <span>Auto Collector Running (Every 5 Mins)</span>
+                  <span>Auto Collector Running (every 10 minutes)</span>
                 </span>
                 <span className="text-xs text-slate-500 font-semibold">
                   Pending Stories: <strong className="text-amber-700 font-mono">{counts.unpublished}</strong>
                 </span>
               </div>
               <h2 className="text-xl font-extrabold text-slate-900 mt-1.5">
-                Pending Drafts Queue (India &amp; Overseas)
+                Unpublished Articles (India &amp; Overseas)
               </h2>
               <p className="text-xs text-slate-600 mt-0.5 max-w-2xl leading-relaxed">
-                New real estate stories are collected automatically every 5 minutes across India and Overseas cities. Preview any story and click Publish to show it live on your website.
+                New real estate stories are collected automatically every 10 minutes across India and Overseas cities. Preview any story and click Publish to show it live on your website.
               </p>
             </div>
 
@@ -526,8 +480,11 @@ function ArticlesDeskContent() {
               {counts.unpublished > 0 && (
                 <button
                   type="button"
-                  onClick={(e) => {
+                  onClick={async (e) => {
                     const rect = e.currentTarget.getBoundingClientRect();
+                    const preview = await fetch('/api/articles/publish-all',{method:'POST',body:JSON.stringify({categorySlug:selectedCategory || ''})}).then(r=>r.json()).catch(()=>null);
+                    if (!preview?.count) {setActionMessage(preview?.error || 'No stories available for bulk publishing. You can still open drafts individually.');return;}
+                    setBulk(preview);
                     setPublishConfirm({
                       mode: 'all',
                       mouse: {
@@ -540,7 +497,7 @@ function ArticlesDeskContent() {
                   className="px-4 py-2.5 bg-[#008F5A] hover:bg-[#007348] text-white text-xs font-extrabold rounded-xl transition btn-press flex items-center space-x-2 shadow-md disabled:opacity-60"
                 >
                   <Check size={14} />
-                  <span>Publish All ({totalArticles || counts.unpublished})</span>
+                  <span>Bulk publish</span>
                 </button>
               )}
               <button
@@ -761,26 +718,12 @@ function ArticlesDeskContent() {
           </select>
 
           <select
-            value={readinessFilter}
-            onChange={(e) => setReadinessFilter(e.target.value)}
-            aria-label="Filter by editorial readiness"
+            value={storyFilter}
+            onChange={(e) => setStoryFilter(e.target.value)}
+            aria-label="Filter stories"
             className="px-3 py-1.5 border border-slate-300 rounded-xl text-xs font-semibold text-slate-700 bg-white focus:outline-none focus:border-[#1877F2]"
           >
-            <option value="">All Readiness</option>
-            <option value="PUB_VERIFIED">Published — Fully Verified</option>
-            <option value="PUB_PARTIAL">Published — Partial Source</option>
-            <option value="PUB_NEEDS_REVIEW">Published — Needs Human Review</option>
-            <option value="DRAFT_PENDING_RECOVERY">Historical Drafts — Pending Recovery</option>
-            <option value="READY_FOR_REVIEW">Ready for Review</option>
-            <option value="READY_FOR_PUBLICATION">Ready for Publication</option>
-            <option value="NEEDS_EDITORIAL_REVIEW">Needs Editorial Review</option>
-            <option value="PARTIAL_SOURCE">Partial Source</option>
-            <option value="SOURCE_UNAVAILABLE">Source Unavailable</option>
-            <option value="EXTRACTION_FAILED">Extraction Failed</option>
-            <option value="NUMERIC_MISMATCH">Numeric Mismatch</option>
-            <option value="UNSUPPORTED_CLAIM">Unsupported Claims</option>
-            <option value="MISSING_ATTRIBUTION">Missing Attribution</option>
-            <option value="IMAGE_RIGHTS_REVIEW">Image Rights Review</option>
+            <option value="">All stories</option>
             <option value="IRRELEVANT">Irrelevant / Excluded</option>
             <option value="ARCHIVED">Archived</option>
           </select>
@@ -899,20 +842,7 @@ function ArticlesDeskContent() {
                   onClick={() => setPreviewArticle(art)}
                   className="w-full md:w-52 h-36 flex-shrink-0 bg-slate-100 rounded-xl overflow-hidden border border-slate-200 relative flex items-center justify-center cursor-pointer"
                 >
-                  <img
-                    src={
-                      art.featuredImage ||
-                      'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=800&q=80'
-                    }
-                    alt={art.imageAlt || art.title}
-                    referrerPolicy="no-referrer"
-                    onError={(e) => {
-                      e.currentTarget.onerror = null;
-                      e.currentTarget.src =
-                        'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=800&q=80';
-                    }}
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
+                  <ArticleThumbnail article={art} key={art.featuredImage}/>
                   <span className="absolute top-2.5 left-2.5 bg-slate-900/80 backdrop-blur-xs text-white text-[10px] font-bold px-2 py-0.5 rounded-md">
                     {art.category?.name || 'Development'}
                   </span>
@@ -925,7 +855,7 @@ function ArticlesDeskContent() {
                 <div className="flex-1 min-w-0 pr-0 md:pr-4">
                   <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold mb-1.5">
                     <span className="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md border border-emerald-200">
-                      {art.sourceName || 'Verified News Wire'}
+                      {art.sourceName || 'Source unavailable'}
                     </span>
                     {(art.districtName || art.stateName || art.countryCode) && (
                       <span className="inline-flex items-center space-x-1 bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md border border-slate-200 font-semibold">
@@ -965,20 +895,7 @@ function ArticlesDeskContent() {
                         ? 'Live on Website Portal'
                         : art.relevanceStatus === 'IRRELEVANT'
                         ? 'Irrelevant — Excluded'
-                        : art.editorialReadiness === 'READY_FOR_PUBLICATION'
-                        ? 'Ready for Publication'
-                        : art.editorialReadiness === 'READY_FOR_REVIEW'
-                        ? 'Ready for Review'
-                        : art.editorialReadiness === 'PARTIAL_SOURCE'
-                        ? 'Partial Source — Review'
-                        : 'Needs Editorial Review'}
-                    </div>
-                    <div className="text-[11px] text-slate-500 mt-0.5 font-medium">
-                      {art.sourceContentStatus === 'FULL_SOURCE'
-                        ? 'Full Story Ready'
-                        : art.sourceContentStatus === 'PARTIAL_SOURCE'
-                        ? 'Summary Ready'
-                        : 'Needs Review'}
+                        : art.status === 'SCHEDULED' ? 'Scheduled' : 'Unpublished'}
                     </div>
                   </div>
 
@@ -1111,20 +1028,7 @@ function ArticlesDeskContent() {
                           onClick={() => setPreviewArticle(art)}
                           className="w-16 h-11 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 flex-shrink-0 cursor-pointer shadow-2xs"
                         >
-                          <img
-                            src={
-                              art.featuredImage ||
-                              'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=400&q=80'
-                            }
-                            alt={art.title}
-                            referrerPolicy="no-referrer"
-                            onError={(e) => {
-                              e.currentTarget.onerror = null;
-                              e.currentTarget.src =
-                                'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=400&q=80';
-                            }}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                          />
+                          <ArticleThumbnail article={art} key={art.featuredImage}/>
                         </div>
                       </td>
 
@@ -1321,7 +1225,7 @@ function ArticlesDeskContent() {
                         : 'bg-amber-100 text-amber-800'
                     }`}
                   >
-                    {previewArticle.status}
+                    {previewArticle.status === 'PENDING_APPROVAL' ? 'DRAFT' : previewArticle.status}
                   </span>
                   <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700">
                     {previewArticle.category?.name || 'Real Estate'}
@@ -1349,16 +1253,7 @@ function ArticlesDeskContent() {
                 {/* Left Pane: Featured OG Image & Source Metadata */}
                 <div className="lg:col-span-5 bg-slate-50/80 border-b lg:border-b-0 lg:border-r border-slate-200 p-5 flex flex-col gap-4">
                   <div className="rounded-xl overflow-hidden aspect-[16/10] bg-slate-200 border border-slate-200 shadow-xs">
-                    <img
-                      src={previewArticle.featuredImage || 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=800&q=80'}
-                      alt={previewArticle.title}
-                      referrerPolicy="no-referrer"
-                      onError={(e) => {
-                        e.currentTarget.onerror = null;
-                        e.currentTarget.src = 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=800&q=80';
-                      }}
-                      className="w-full h-full object-cover"
-                    />
+                    <ArticleThumbnail article={previewArticle} key={previewArticle.featuredImage}/>
                   </div>
 
                   <div className="p-3.5 bg-white border border-slate-200 rounded-xl space-y-2 text-xs">
@@ -1368,7 +1263,7 @@ function ArticlesDeskContent() {
                         <span>{previewArticle.sourceName || 'Verified News Source'}</span>
                       </span>
                       <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600">
-                        {previewArticle.editorialReadiness || 'DRAFT'}
+                        {previewArticle.status === 'PUBLISHED' ? 'Published' : previewArticle.status === 'SCHEDULED' ? 'Scheduled' : 'Unpublished'}
                       </span>
                     </div>
                     {previewArticle.imageAttribution && (
@@ -1535,7 +1430,7 @@ function ArticlesDeskContent() {
                 <div>
                   <h3 className="text-base font-extrabold text-slate-900">
                     {publishConfirm.mode === 'all'
-                      ? `Publish All ${totalArticles || counts.unpublished} Pending Articles?`
+                      ? `Publish ${bulk.count} eligible articles?`
                       : publishConfirm.currentStatus === 'PUBLISHED'
                       ? 'Move Article to Draft Queue?'
                       : 'Confirm Live Publication'}
@@ -1543,8 +1438,8 @@ function ArticlesDeskContent() {
                   <p className="text-xs text-slate-500 mt-0.5">
                     {publishConfirm.mode === 'all'
                       ? selectedCategory
-                        ? `All unpublished articles in this sector will go live immediately.`
-                        : 'All pending unpublished articles will be published live to your website.'
+                        ? `Only eligible articles in this sector will go live immediately.`
+                        : 'Only eligible articles in this batch (up to 100) will be published live to your website.'
                       : publishConfirm.currentStatus === 'PUBLISHED'
                       ? 'This article will be removed from the live site and moved to Unpublished.'
                       : 'This article will immediately appear live on your website under its category.'}
@@ -1662,7 +1557,7 @@ function ArticlesDeskContent() {
                     {isPublishing
                       ? 'Publishing...'
                       : publishConfirm.mode === 'all'
-                      ? `Confirm & Publish All`
+                      ? `Bulk publish`
                       : publishConfirm.currentStatus === 'PUBLISHED'
                       ? 'Confirm Unpublish'
                       : 'Confirm & Publish Live'}

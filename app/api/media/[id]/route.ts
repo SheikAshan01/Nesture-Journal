@@ -6,13 +6,13 @@ import { getClientIp } from '@/lib/security/rate-limit';
 
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const auth = await requireApiAuth({ permission: ['media:upload', 'media:manage'] });
     if (auth.errorResponse) return auth.errorResponse;
 
-    const { id } = params;
+    const { id } = await params;
     const success = await deleteMedia(id);
 
     if (!success) {

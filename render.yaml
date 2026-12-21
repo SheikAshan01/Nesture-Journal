@@ -19,7 +19,7 @@ services:
       - key: USE_PYTHON_AI_ENGINE
         value: "true"
       - key: AI_PROVIDER
-        value: auto
+        value: heuristic
       - key: AI_COST_CONTROL_ENABLED
         value: "true"
       - key: INTERNAL_API_SECRET

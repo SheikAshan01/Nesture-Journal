@@ -1,3 +1,4 @@
+import {checkSavedDraft} from '@/lib/draft-checks';
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db';
 import { getCurrentUser, hasPermission } from '@/lib/auth/session';
@@ -21,7 +22,7 @@ function slugifyTag(val: string): string {
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const user = await getCurrentUser();
@@ -33,7 +34,7 @@ export async function POST(
     }
 
     const article = await prisma.article.findUnique({
-      where: { id: params.id },
+      where: { id: (await params).id },
       include: { category: true },
     });
     if (!article) {
@@ -41,13 +42,13 @@ export async function POST(
     }
 
     let countryName = 'India';
-    if (article.countryCode && article.countryCode.toUpperCase() !== 'IN' && article.countryCode.toUpperCase() !== 'GL') {
+    if (article.countryCode && article.countryCode.toUpperCase() !== 'IN' && article.countryCode.toUpperCase() !== 'ZZ') {
       const geoC = await prisma.geoCountry.findFirst({
         where: { iso2: article.countryCode.toUpperCase() },
         select: { name: true },
       });
       if (geoC?.name) countryName = geoC.name.split(',')[0].trim();
-    } else if (article.countryCode?.toUpperCase() === 'GL') {
+    } else if (article.countryCode?.toUpperCase() === 'ZZ') {
       countryName = 'Global';
     }
 
@@ -110,7 +111,8 @@ export async function POST(
         readingTime: rewritten.readingTime || calculateReadingTime(cleanRewrittenContent),
         originalSourceContent: rewritten.extractedSourceText || article.originalSourceContent,
         sourceContentStatus: rewritten.usedFullSource ? 'FULL_SOURCE' : article.sourceContentStatus,
-        isAiGenerated: false,
+        editorialReadiness:'NEEDS_EDITORIAL_REVIEW',
+        isAiGenerated: article.isAiGenerated,
       },
       include: {
         category: { select: { id: true, name: true, slug: true, color: true } },
@@ -144,6 +146,7 @@ export async function POST(
       },
     });
 
+    await checkSavedDraft(updated);
     await logAuditEvent({
       userId: user.id,
       action: 'ARTICLE_CUSTOM_REWRITTEN',

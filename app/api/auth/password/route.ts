@@ -13,8 +13,8 @@ export const dynamic = 'force-dynamic';
 
 const PasswordChangeSchema = z.object({
   currentPassword: z.string().min(1).max(200),
-  newPassword: z.string().min(8).max(200),
-  confirmPassword: z.string().min(8).max(200),
+  newPassword: z.string().min(12).refine(value=>Buffer.byteLength(value)<=72),
+  confirmPassword: z.string().min(12).refine(value=>Buffer.byteLength(value)<=72),
 });
 
 export async function POST(req: NextRequest) {
@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
     const parsed = PasswordChangeSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: 'Current password and a valid new password (minimum 8 characters) are required.' },
+        { error: 'Current password and a valid new password (12+ characters, at most 72 bytes) are required.' },
         { status: 400 }
       );
     }

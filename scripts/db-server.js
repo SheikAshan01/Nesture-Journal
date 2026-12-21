@@ -94,17 +94,9 @@ async function startServer() {
 
 async function stopServer() {
   console.log('[PostgreSQL] Stopping local database server...');
-  const { execSync } = require('child_process');
-  try {
-    if (process.platform === 'win32') {
-      execSync('taskkill /F /IM postgres.exe', { stdio: 'ignore' });
-    } else {
-      execSync('pkill postgres', { stdio: 'ignore' });
-    }
-    console.log('[PostgreSQL] Stopped.');
-  } catch {
-    console.log('[PostgreSQL] No running postgres process found.');
-  }
+  const binary = process.platform === 'win32' ?
+    path.resolve(__dirname, '../node_modules/@embedded-postgres/windows-x64/native/bin/pg_ctl.exe') : 'pg_ctl';
+  require('child_process').execFileSync(binary, ['-D', DATA_DIR, '-m', 'fast', '-w', 'stop'], {stdio:'inherit'});
 }
 
 async function checkStatus() {

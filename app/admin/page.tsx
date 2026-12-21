@@ -61,8 +61,8 @@ export default function AdminDashboardPage() {
           0
         );
         setGeoSummary({
-          indiaStates: Number(geoJson.summary.indiaStates) || 36,
-          indiaDistricts: Number(geoJson.summary.indiaDistricts) || 802,
+          indiaStates: Number(geoJson.summary.indiaStates) || 0,
+          indiaDistricts: Number(geoJson.summary.indiaDistricts) || 0,
           overseasCountries: Number(geoJson.summary.overseasCountriesWithPublished) || 0,
           liveReports,
         });
@@ -99,14 +99,14 @@ export default function AdminDashboardPage() {
               </span>
               <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-[#1877F2] border border-blue-200">
                 <Sparkles size={11} />
-                <span>5-Min Auto Collector ($0.00 AI Cost)</span>
+                <span>Collector · Every 10 minutes</span>
               </span>
             </div>
             <h1 className="font-serif font-extrabold text-2xl sm:text-3xl text-slate-900 tracking-tight">
               Nesture Editorial Command Center
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 mt-1">
-              Manage India &amp; Overseas news collection, editorial review queue, reader analytics, and SEO performance in real time.
+              Manage India &amp; Overseas news collection, unpublished articles, reader analytics, and SEO performance in real time.
             </p>
           </div>
 
@@ -125,7 +125,7 @@ export default function AdminDashboardPage() {
               className="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 text-xs font-bold rounded-xl transition"
             >
               <FileEdit size={14} />
-              <span>Review Drafts ({draftCount})</span>
+              <span>Unpublished ({draftCount})</span>
             </Link>
             <Link
               href="/admin/ai-intelligence"
@@ -188,7 +188,7 @@ export default function AdminDashboardPage() {
               {loading ? '—' : draftCount.toLocaleString('en-IN')}
             </div>
             <div className="mt-3 flex items-center justify-between text-[11px] text-slate-500">
-              <span>Waiting for 1-click publish approval</span>
+              <span>Unpublished stories</span>
               <ArrowUpRight size={13} className="text-amber-600 group-hover:translate-x-0.5 transition" />
             </div>
           </Link>
@@ -278,69 +278,44 @@ export default function AdminDashboardPage() {
             })}
           </div>
 
-          {/* Pan-India & Global Coverage Summary Strip */}
-          <div
+          <section
             data-testid="admin-coverage-summary-strip"
-            className="lg:col-span-7 bg-[#0B172A] text-white rounded-2xl p-5 sm:p-6 border border-slate-800 shadow-xs flex flex-col justify-between gap-4"
+            aria-labelledby="coverage-title"
+            className="lg:col-span-7 flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs"
           >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <Globe size={16} className="text-emerald-400 shrink-0" />
-                <span className="text-xs font-mono font-bold uppercase tracking-wider text-emerald-400 truncate">
-                  Pan-India &amp; Global Coverage
-                </span>
-              </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-100 bg-gradient-to-r from-emerald-50 to-white px-4 py-4 sm:px-5">
+              <h2 id="coverage-title" className="flex items-center gap-2 text-base font-semibold tracking-tight text-slate-900">
+                <Globe size={19} aria-hidden="true" className="shrink-0 text-emerald-700" />
+                Pan-India &amp; Global Coverage
+              </h2>
               <Link
                 href="/admin/ai-intelligence"
-                className="text-xs font-mono text-slate-300 hover:text-emerald-400 inline-flex items-center gap-1 flex-shrink-0 transition"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-50 focus-visible:outline-emerald-700"
               >
-                <span>Explore Regions</span>
-                <ArrowRight size={12} />
+                Explore Regions <ArrowRight size={14} aria-hidden="true" />
               </Link>
             </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="bg-slate-900/90 border border-slate-800 rounded-xl px-3.5 py-3 min-w-0">
-                <div className="flex items-center gap-1.5 text-[11px] text-slate-400 font-medium truncate">
-                  <Landmark size={12} className="text-emerald-400 shrink-0" />
-                  <span className="truncate">Indian States</span>
+            <dl className="grid flex-1 grid-cols-2 gap-px bg-slate-100">
+              {[
+                { label: 'Indian States', value: geoSummary?.indiaStates ?? data?.summary?.statesCount, icon: Landmark, tone: 'bg-blue-50 text-blue-700' },
+                { label: 'Districts', value: geoSummary?.indiaDistricts ?? data?.summary?.districtsCovered, icon: MapIcon, tone: 'bg-amber-50 text-amber-700' },
+                { label: 'Overseas', value: geoSummary?.overseasCountries, icon: Globe, tone: 'bg-violet-50 text-violet-700' },
+                { label: 'Live Reports', value: geoSummary?.liveReports ?? data?.summary?.publishedArticles, icon: FileText, tone: 'bg-emerald-50 text-emerald-700' },
+              ].map(({ label, value, icon: Icon, tone }) => (
+                <div key={label} className="flex flex-col justify-center bg-white p-4 sm:px-6">
+                  <dt className="relative text-xs font-medium text-slate-600 sm:pl-14 sm:text-sm">
+                    <span className={`mb-2 flex h-9 w-9 items-center justify-center rounded-xl sm:absolute sm:left-0 sm:top-1 sm:mb-0 sm:h-11 sm:w-11 ${tone}`}>
+                      <Icon size={21} strokeWidth={1.8} aria-hidden="true" />
+                    </span>
+                    {label}
+                  </dt>
+                  <dd className="mt-0.5 text-2xl font-bold tabular-nums tracking-tight text-slate-900 sm:pl-14">
+                    {value == null ? '—' : value.toLocaleString('en-IN')}
+                  </dd>
                 </div>
-                <div className="text-xl font-mono font-bold text-white tabular-nums mt-1">
-                  {geoSummary ? geoSummary.indiaStates : data?.summary?.statesCount ?? '36'}
-                </div>
-              </div>
-
-              <div className="bg-slate-900/90 border border-slate-800 rounded-xl px-3.5 py-3 min-w-0">
-                <div className="flex items-center gap-1.5 text-[11px] text-slate-400 font-medium truncate">
-                  <MapIcon size={12} className="text-amber-300 shrink-0" />
-                  <span className="truncate">Districts</span>
-                </div>
-                <div className="text-xl font-mono font-bold text-white tabular-nums mt-1">
-                  {geoSummary ? geoSummary.indiaDistricts.toLocaleString('en-IN') : data?.summary?.districtsCovered ?? '802'}
-                </div>
-              </div>
-
-              <div className="bg-slate-900/90 border border-slate-800 rounded-xl px-3.5 py-3 min-w-0">
-                <div className="flex items-center gap-1.5 text-[11px] text-slate-400 font-medium truncate">
-                  <Globe size={12} className="text-sky-400 shrink-0" />
-                  <span className="truncate">Overseas</span>
-                </div>
-                <div className="text-xl font-mono font-bold text-white tabular-nums mt-1">
-                  {geoSummary ? geoSummary.overseasCountries : '—'}
-                </div>
-              </div>
-
-              <div className="bg-slate-900/90 border border-slate-800 rounded-xl px-3.5 py-3 min-w-0">
-                <div className="flex items-center gap-1.5 text-[11px] text-slate-400 font-medium truncate">
-                  <FileText size={12} className="text-emerald-400 shrink-0" />
-                  <span className="truncate">Live Reports</span>
-                </div>
-                <div className="text-xl font-mono font-bold text-emerald-400 tabular-nums mt-1">
-                  {geoSummary ? geoSummary.liveReports.toLocaleString('en-IN') : publishedCount.toLocaleString('en-IN')}
-                </div>
-              </div>
-            </div>
-          </div>
+              ))}
+            </dl>
+          </section>
         </div>
 
         {/* Middle Row: 7-Day Velocity + Category Breakdown */}
@@ -444,7 +419,7 @@ export default function AdminDashboardPage() {
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="font-serif font-bold text-base sm:text-lg text-slate-900">
-                  Latest Stories Waiting for Review
+                  Latest Unpublished Stories
                 </h2>
                 <p className="text-[11px] text-slate-500 mt-0.5">
                   Freshly collected stories ready to inspect and publish
@@ -503,7 +478,7 @@ export default function AdminDashboardPage() {
                       href={`/admin/articles/${art.id}/edit`}
                       className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-[#1877F2] text-slate-700 hover:text-white text-[11px] font-bold transition flex-shrink-0"
                     >
-                      Review
+                      Open
                     </Link>
                   </div>
                 ))

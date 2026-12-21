@@ -517,8 +517,7 @@ def _get_country_patterns(iso2: str) -> List[Tuple[str, str, str]]:
         for city in cities:
             pairs.append((city.lower(), state_name, city))
     for state_name, cities in entry.get("states", {}).items():
-        default_city = cities[0] if cities else state_name
-        pairs.append((state_name.lower(), state_name, default_city))
+        pairs.append((state_name.lower(), state_name, ""))
     # Sort longest keywords first to avoid substring collisions
     pairs.sort(key=lambda item: len(item[0]), reverse=True)
     _WORD_BOUNDARY_CACHE[code] = pairs
@@ -605,13 +604,13 @@ def extract_overseas_subdivision(
     title_body_l = f"{title_l} {(content or '').lower()}"
     combined = f"{title_body_l} {(source_name or '').lower()}"
 
-    if cc == "GL":
+    if cc == "ZZ":
         for scope in (title_l, combined):
             for iso2 in OVERSEAS_GEO_HIERARCHY:
                 for kw, st_name, c_name in _get_country_patterns(iso2):
                     if len(kw) >= 4 and kw not in _GL_AMBIGUOUS_SUBDIVISIONS and re.search(rf"\b{re.escape(kw)}\b", scope):
                         clean_city = "New York City" if c_name == "NYC" else c_name
-                        return st_name, clean_city
+                        return st_name, clean_city or None
         return None, None
 
     entry = OVERSEAS_GEO_HIERARCHY.get(cc)
@@ -623,18 +622,14 @@ def extract_overseas_subdivision(
                     continue
                 if re.search(rf"\b{re.escape(kw)}\b", scope):
                     clean_city = "New York City" if city_name == "NYC" else city_name
-                    return state_name, clean_city
+                    return state_name, clean_city or None
             if idx == 0 and cc == "US":
                 # Check uppercase US state abbreviations in headline (e.g. "Recent NJ commercial real estate")
                 for abbr, (st_name, def_city) in _US_POSTAL_DEFAULT_CITY.items():
                     if re.search(rf"\b{abbr}\b", title or ""):
-                        return st_name, def_city
-        # Fall back cleanly to the country's primary capital/hub region
-        return entry["defaultState"], entry["defaultCity"]
-
-    # Country exists in GeoCountry (e.g. smaller island/nation not explicitly enumerated above)
-    clean_c = (country_name or cc).split(",")[0].strip()
-    return f"{clean_c} National", clean_c
+                        return st_name, None
+    # A country-level report provides no evidence for the capital or a specific district.
+    return None, None
 
 
 def get_overseas_polling_targets() -> List[Tuple[str, str, str, str, str]]:

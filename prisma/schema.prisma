@@ -210,6 +210,11 @@ model Article {
   @@index([isTrending])
   @@index([isBreaking])
   @@index([publicationDate])
+  @@index([status, isDeleted, publicationDate])
+  @@index([status, isDeleted, viewCount])
+  @@index([stateName, districtName])
+  @@index([originalLanguage, status])
+  @@index([countryCode, status, isDeleted, relevanceStatus])
 }
 
 model ContentSource {
@@ -265,6 +270,7 @@ model ScheduledPost {
   status       String   @default("PENDING") // PENDING, PROCESSED, CANCELLED
   createdAt    DateTime @default(now())
 
+  @@index([status, scheduledFor])
   @@index([scheduledFor])
   @@index([status])
 }
@@ -325,7 +331,37 @@ model SearchLog {
   @@index([query])
 }
 
+model Enquiry {
+  id String @id @default(cuid())
+  name String
+  email String
+  subject String
+  message String
+  createdAt DateTime @default(now())
+  @@index([createdAt])
+}
+
+model MarketSnapshot {
+  range String @id
+  payload Json
+  updatedAt DateTime @updatedAt
+}
+
+model MailJob {
+  id String @id @default(cuid())
+  recipient String
+  subject String
+  body String
+  kind String
+  status String @default("QUEUED")
+  attempts Int @default(0)
+  nextTry DateTime @default(now())
+  createdAt DateTime @default(now())
+  @@index([status, nextTry])
+}
+
 model NewsletterSubscriber {
+  confirmUntil DateTime?
   id           String   @id @default(cuid())
   email        String   @unique
   status       String   @default("ACTIVE") // ACTIVE, UNSUBSCRIBED
@@ -334,6 +370,8 @@ model NewsletterSubscriber {
   createdAt    DateTime @default(now())
 
   @@index([email])
+  @@index([createdAt, id])
+  @@index([status, consentGiven, id])
 }
 
 model SiteSettings {
@@ -477,6 +515,7 @@ model DistrictSourceMapping {
   @@index([districtId])
   @@index([sourceId])
   @@index([scope])
+  @@index([scope, districtId, sourceId])
   @@index([isVerified])
 }
 
@@ -856,4 +895,27 @@ model GeoImportLog {
 
   @@index([importType])
   @@index([createdAt])
+}
+
+
+model PropertyPublisher {
+  domain String @id
+  name String
+  nameKey String @unique
+  url String
+  sampleUrl String @unique
+  headline String?
+  topic String
+  edition String?
+  language String?
+  observedAt DateTime
+  indexedAt DateTime @default(now())
+  evidenceCount Int
+  headlineCount Int @default(0)
+  otherSamples Json @default("[]")
+  feedUrl String?
+  screeningIssue String?
+  provider String
+  @@index([observedAt, domain])
+  @@index([edition, observedAt])
 }

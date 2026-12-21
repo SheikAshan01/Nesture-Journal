@@ -451,6 +451,8 @@ def verify_india_location_with_evidence(
                 for cand, match_kind in cands:
                     if match_kind == "DISTRICT_NAME" and cand in _DIRECTIONAL_DISTRICTS:
                         continue
+                    if cand == "mon" and not re.search(r"\b(mon district|nagaland)\b", clean_combined):
+                        continue
                     if not _cand_matches(search_text, cand):
                         continue
                     is_ambiguous = (
@@ -559,7 +561,7 @@ def verify_india_location_with_evidence(
 
     if has_india_cue:
         ev = json.dumps({"signal": "INDIA_MACRO_CUE", "hintState": hint_state.name if hint_state else None})
-        return hint_state.name if hint_state else None, hint_district.name if hint_district else None, None, 0.72, None, ev
+        return None, None, None, 0.72, None, ev
 
     return None, None, None, 0.35, None, None
 
@@ -588,9 +590,6 @@ def verify_worldwide_location(
     hint_country: Optional[GeoCountry] = None,
 ) -> Tuple[str, str, str]:
     """Identify country (name, iso2, continent) cleanly with headline priority and zero India contamination."""
-    if hint_country and hint_country.iso2.upper() != "IN":
-        return hint_country.name, hint_country.iso2.upper(), hint_country.continent
-
     title_l = (title or "").lower()
     combined = f"{title_l} {(content or '').lower()}"
     countries = (
@@ -610,7 +609,7 @@ def verify_worldwide_location(
             pass
         country_terms.append((c, [cand for cand in candidates if cand and len(cand) > 3]))
 
-    for scope in (title_l, combined):
+    for scope in ((title_l,) if hint_country else (title_l, combined)):
         for c, candidates in country_terms:
             for cand in candidates:
                 if re.search(rf"\b{re.escape(cand)}\b", scope):
@@ -618,7 +617,7 @@ def verify_worldwide_location(
 
     if hint_country:
         return hint_country.name, hint_country.iso2.upper(), hint_country.continent
-    return "Global", "GL", "Global"
+    return "Global", "ZZ", "Global"
 
 
 def calculate_india_first_priority(
@@ -801,13 +800,13 @@ async def analyze_news_item(
             from app.geography.overseas_subdivisions import extract_overseas_subdivision
 
             w_name, w_code, w_cont = verify_worldwide_location(title, content, db, hint_country)
-            if w_code != "GL":
+            if w_code != "ZZ":
                 country_name, country_code, continent = w_name, w_code, w_cont
                 ov_state, ov_city = extract_overseas_subdivision(w_code, title, content, country_name=w_name)
                 state_name, dist_name, city_name = ov_state, ov_city, ov_city
             else:
-                country_name, country_code, continent = "Unknown", "GL", "Global"
-                ov_state, ov_city = extract_overseas_subdivision("GL", title, content, country_name="Global")
+                country_name, country_code, continent = "Unknown", "ZZ", "Global"
+                ov_state, ov_city = extract_overseas_subdivision("ZZ", title, content, country_name="Global")
                 state_name, dist_name, city_name = ov_state, ov_city, ov_city
 
     scores = calculate_importance_score(

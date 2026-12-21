@@ -69,12 +69,12 @@ export default function Footer() {
         backgroundColor: 'var(--primary-navy, #071B2B)',
         borderColor: 'var(--navy-border, #183B54)',
       }}
-      className="bg-navy-900 text-white border-t pt-10 sm:pt-14 pb-8 overflow-hidden transition-colors duration-200"
+      className="site-footer w-full bg-navy-900 text-white border-t pt-8 sm:pt-10 pb-6 transition-colors duration-200"
     >
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
         <div
           style={{ borderColor: 'var(--navy-border, #183B54)' }}
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-8 pb-10 sm:pb-12 border-b"
+          className="footer-links grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-7 lg:gap-8 pb-7 sm:pb-8 border-b"
         >
           {/* Col 1: Brand Info (4 Cols) */}
           <div className="sm:col-span-2 lg:col-span-4 space-y-3.5">
@@ -116,7 +116,7 @@ export default function Footer() {
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[10px] font-mono text-gray-100 hover:text-white hover:border-emerald-brand transition"
                 >
                   <Globe size={11} style={{ color: 'var(--emerald-brand, #008F5A)' }} />
-                  <span>36 States &amp; UTs • 802 Districts • Global</span>
+                  <span>India • States &amp; UTs • Global</span>
                 </Link>
               )}
               <span
@@ -261,7 +261,7 @@ export default function Footer() {
               </div>
               {subscribed && (
                 <div className="text-[11px] text-emerald-300 font-medium mt-1.5">
-                  Subscribed successfully! Thank you.
+                  Check your email for a confirmation link.
                 </div>
               )}
               {errorMsg && (
@@ -274,7 +274,7 @@ export default function Footer() {
         </div>
 
         {/* Bottom Bar: Copyright & Socials */}
-        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-gray-300 text-center sm:text-left">
+        <div className="footer-credits pt-5 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-gray-300 text-center sm:text-left">
           <div>
             &copy; 2026 Nesture Journal. All Rights Reserved.
           </div>

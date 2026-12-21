@@ -16,13 +16,13 @@ const UpdateCategorySchema = z.object({
 
 export async function PUT(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const auth = await requireApiAuth({ permission: 'category:manage' });
     if (auth.errorResponse) return auth.errorResponse;
 
-    const { id } = params;
+    const { id } = await params;
     const body = await req.json().catch(() => null);
     const parsed = UpdateCategorySchema.safeParse(body);
     if (!parsed.success) {
@@ -78,13 +78,13 @@ export async function PUT(
 
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const auth = await requireApiAuth({ permission: 'category:manage' });
     if (auth.errorResponse) return auth.errorResponse;
 
-    const { id } = params;
+    const { id } = await params;
     const existing = await prisma.category.findUnique({
       where: { id },
       include: { _count: { select: { articles: true } } },

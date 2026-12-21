@@ -89,6 +89,8 @@ export default function LocationExplorerFilters({
     const nextQ = overrides?.q !== undefined ? overrides.q : q;
 
     const sp = new URLSearchParams();
+    const old=new URLSearchParams(window.location.search);
+    for(const key of ['lang','sort','period']) if(old.get(key)) sp.set(key,old.get(key)!);
     if (nextQ.trim()) sp.set('q', nextQ.trim());
     if (nextCountry) sp.set('country', nextCountry);
     if (nextState) sp.set('state', nextState);

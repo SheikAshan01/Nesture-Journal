@@ -327,9 +327,9 @@ export default function ArticlesDeletePage() {
                       type="button"
                       disabled={busyId === art.id}
                       onClick={() => handleRestore(art.id, art.title)}
-                      className="flex-1 md:flex-initial inline-flex items-center justify-center space-x-1.5 px-3.5 py-2 bg-emerald-50 hover:bg-[#008F5A] text-[#008F5A] hover:text-white border border-emerald-200 text-xs font-bold rounded-xl transition btn-press disabled:opacity-50"
+                      className="flex-1 md:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-[#047857] hover:bg-[#065F46] text-white border border-transparent text-xs font-bold rounded-xl transition-colors btn-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800 disabled:cursor-wait disabled:bg-slate-600"
                     >
-                      <RotateCcw size={13} />
+                      <RotateCcw size={15} className="shrink-0" aria-hidden="true" />
                       <span>Restore Story</span>
                     </button>
                     <button

@@ -112,7 +112,7 @@ function computeDeltaPct(current: number, previous: number): number {
 function resolveCountryDisplayName(code: string): string {
   const cc = (code || 'IN').toUpperCase();
   if (cc === 'IN') return 'India';
-  if (cc === 'GL') return 'Global';
+  if (cc === 'ZZ') return 'Global';
   try {
     const dn = new Intl.DisplayNames(['en'], { type: 'region' });
     return dn.of(cc) || cc;

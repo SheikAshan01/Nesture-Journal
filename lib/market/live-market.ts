@@ -76,14 +76,16 @@ const overviewCache = new Map<MarketRange, { expiresAt: number; payload: LiveMar
 
 async function fetchYahooChart(symbol: string, range: string, interval: string) {
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=${interval}`;
-  const res = await fetch(url, {
+  const request = (host:string) => fetch(host, {
     headers: {
       'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
       Accept: 'application/json',
     },
     cache: 'no-store',
-    signal: AbortSignal.timeout(6500),
+    signal: AbortSignal.timeout(4000),
   });
+  const first=await request(url).catch(()=>null);
+  const res=first?.ok ? first : await request(url.replace('query1.', 'query2.'));
   if (!res.ok) {
     throw new Error(`Market feed HTTP ${res.status} for ${symbol}`);
   }
@@ -126,6 +128,9 @@ export async function getLiveMarketOverview(rawRange?: string | null): Promise<L
     return cached.payload;
   }
 
+  const saved=await prisma.marketSnapshot.findUnique({where:{range}});
+  const previous=saved?.payload as unknown as LiveMarketOverview | undefined;
+  if(previous && saved && Date.now()-saved.updatedAt.getTime()<CACHE_TTL_MS) return previous;
   const interval = range === '1mo' ? '1d' : range === '3mo' ? '1d' : '1wk';
 
   const [indexRes, stockResults, dbStats] = await Promise.all([
@@ -196,9 +201,7 @@ export async function getLiveMarketOverview(rawRange?: string | null): Promise<L
   }
 
   // Fallback only to last cached live response if network temporarily fails
-  if (!dataPoints.length && cached?.payload) {
-    return { ...cached.payload, source: 'CACHE_FALLBACK' };
-  }
+
 
   const periodFirst = dataPoints[0]?.value || idxCurrent;
   const periodChangePercent = periodFirst > 0 ? round2(((idxCurrent - periodFirst) / periodFirst) * 100) : 0;
@@ -239,7 +242,7 @@ export async function getLiveMarketOverview(rawRange?: string | null): Promise<L
       dayHigh: typeof meta.regularMarketDayHigh === 'number' ? round2(meta.regularMarketDayHigh) : null,
       dayLow: typeof meta.regularMarketDayLow === 'number' ? round2(meta.regularMarketDayLow) : null,
       currency: meta.currency || 'INR',
-      exchange: 'NSE LIVE',
+      exchange: 'NSE',
     });
   });
 
@@ -279,12 +282,12 @@ export async function getLiveMarketOverview(rawRange?: string | null): Promise<L
 
   const payload: LiveMarketOverview = {
     source: stocks.length > 0 && dataPoints.length > 0 ? 'NSE_LIVE' : 'CACHE_FALLBACK',
-    fetchedAt: new Date().toISOString(),
+    fetchedAt: new Date(indexRes?.meta?.regularMarketTime ? indexRes.meta.regularMarketTime*1000 : Date.now()).toISOString(),
     range,
     index: {
       symbol: '^CNXREALTY',
       name: 'NIFTY Realty Index',
-      subtitle: `NSE LIVE BENCHMARK • ${range.toUpperCase()} SERIES`,
+      subtitle: `NSE BENCHMARK • ${range.toUpperCase()} SERIES`,
       currentValue: idxCurrent,
       previousClose: idxPrev,
       change: idxChange,
@@ -305,7 +308,12 @@ export async function getLiveMarketOverview(rawRange?: string | null): Promise<L
     },
   };
 
-  if (payload.index.dataPoints.length > 0) {
+  if (!dataPoints.length || !stocks.length) {
+    const fallback=previous || cached?.payload;
+    if (fallback) return {...fallback,source:'CACHE_FALLBACK'};
+  } else {
+    const snapshot=JSON.parse(JSON.stringify(payload));
+    await prisma.marketSnapshot.upsert({where:{range},create:{range,payload:snapshot},update:{payload:snapshot}});
     overviewCache.set(range, {
       expiresAt: Date.now() + CACHE_TTL_MS,
       payload,

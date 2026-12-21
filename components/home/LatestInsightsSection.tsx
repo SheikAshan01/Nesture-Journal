@@ -372,7 +372,7 @@ export default function LatestInsightsSection() {
                 </div>
               </div>
               <span className="text-[9px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-white/15 border border-white/20 flex-shrink-0">
-                LIVE FEED
+                {market?.index?.dataPoints?.length ? (market.source==='CACHE_FALLBACK'?'Cached ':'Updated ')+new Date(market.fetchedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST' : marketLoading?'Loading':'Unavailable'}
               </span>
             </div>
 
@@ -392,7 +392,7 @@ export default function LatestInsightsSection() {
                       </h4>
                     </div>
                     <div className="text-[8px] sm:text-[9px] text-emerald-700 font-mono uppercase mt-0.5 truncate font-semibold">
-                      {market?.index?.subtitle || `NSE LIVE BENCHMARK • ${marketRange.toUpperCase()}`}
+                      {market?.index?.subtitle || `NSE BENCHMARK • ${marketRange.toUpperCase()}`}
                     </div>
                   </div>
                   {(() => {

@@ -1,3 +1,7 @@
+require('@next/env').loadEnvConfig(process.cwd(),true);
+process.env.CRON_SECRET ||= require('node:crypto').randomBytes(32).toString('hex');
+process.env.ALLOW_EXTERNAL_AI='false';
+process.env.NEXTJS_BASE_URL='http://localhost:3000';
 const { spawn } = require('child_process');
 const net = require('net');
 const path = require('path');
@@ -77,7 +81,12 @@ async function ensurePythonAiEngine() {
     {
       cwd: aiDir,
       stdio: 'pipe',
-      env: process.env,
+      env: {
+        ...process.env,
+        PYTHONUNBUFFERED:'1',
+        ...(process.env.DATABASE_URL ? {DATABASE_URL:process.env.DATABASE_URL.replace('@localhost:', '@127.0.0.1:')} : {}),
+        PGCONNECT_TIMEOUT:'5',
+      },
     }
   );
 
@@ -127,15 +136,13 @@ async function main() {
   console.log('[Full-Stack] AI Desk  -> http://localhost:3000/admin/ai-intelligence');
   console.log('[Full-Stack] AI API   -> http://127.0.0.1:8000/health\n');
 
-  const npxCmd = process.platform === 'win32' ? 'npx.cmd' : 'npx';
-  const nextDev = spawn(npxCmd, ['next', 'dev'], {
-    stdio: 'inherit',
-    cwd: path.resolve(__dirname, '..'),
-    env: process.env,
-    shell: true,
+  const nextDev = spawn(process.execPath, [require.resolve('next/dist/bin/next'), 'dev', '--hostname', '127.0.0.1', '--port', '3000'], {
+    stdio:'inherit',cwd:path.resolve(__dirname,'..'),env:process.env,
   });
 
+  const scheduler=spawn(process.execPath,['scripts/jobs.mjs'],{stdio:'inherit',env:{...process.env,APP_URL:'http://127.0.0.1:3000'}});
   const cleanup = () => {
+    scheduler.kill();
     if (pyProc && !pyProc.killed) {
       pyProc.kill('SIGINT');
     }
@@ -149,6 +156,7 @@ async function main() {
   process.on('SIGTERM', cleanup);
 
   nextDev.on('close', (code) => {
+    scheduler.kill();
     if (pyProc && !pyProc.killed) {
       pyProc.kill('SIGINT');
     }

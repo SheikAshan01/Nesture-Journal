@@ -1,3 +1,4 @@
+import {checkSavedDraft} from '@/lib/draft-checks';
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db';
 import { logAuditEvent } from '@/lib/auth/audit';
@@ -7,13 +8,13 @@ import { getClientIp } from '@/lib/security/rate-limit';
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const auth = await requireApiAuth({ permission: 'article:create' });
     if (auth.errorResponse) return auth.errorResponse;
 
-    const { id } = params;
+    const { id } = await params;
     const source = await prisma.article.findUnique({
       where: { id },
       include: { tags: true },
@@ -56,6 +57,7 @@ export async function POST(
       }).catch(() => {});
     }
 
+    await checkSavedDraft(duplicate);
     await logAuditEvent({
       userId: auth.user.id,
       action: 'ARTICLE_DUPLICATE',

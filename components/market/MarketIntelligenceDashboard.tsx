@@ -43,6 +43,7 @@ export default function MarketIntelligenceDashboard({ initialData }: MarketIntel
     return () => clearInterval(id);
   }, [range]);
 
+  if(!data.index.dataPoints.length || !data.stocks.length) return <div role="status">Market quotes unavailable. <button onClick={()=>loadRange(range)}>Retry</button></div>;
   const idx = data.index;
   const isUp = idx.periodChangePercent >= 0;
 
@@ -56,7 +57,7 @@ export default function MarketIntelligenceDashboard({ initialData }: MarketIntel
             <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-600"></span>
           </span>
           <span>
-            <strong>LIVE NSE BENCHMARK &amp; DATABASE TELEMETRY.</strong> Tracking real-time{' '}
+            <strong>Quotes may be delayed.</strong> Tracking{' '}
             <span className="font-mono font-semibold">NIFTY REALTY (^CNXREALTY)</span>, top 8 NSE real estate
             developers, and live Nesture coverage across {data.editorial.districtsCovered} Indian districts.
           </span>
@@ -82,13 +83,13 @@ export default function MarketIntelligenceDashboard({ initialData }: MarketIntel
                 {idx.name} ({idx.symbol})
               </h2>
               <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-mono font-bold">
-                {data.source === 'NSE_LIVE' ? 'LIVE' : 'CACHED'}
+                {data.source === 'NSE_LIVE' ? 'NSE' : 'CACHED'}
               </span>
             </div>
             <p className="text-xs text-gray-500 mt-0.5">
               {range.toUpperCase()} Period Range • Low {idx.periodLow.toLocaleString('en-IN')} – High{' '}
               {idx.periodHigh.toLocaleString('en-IN')} • Updated{' '}
-              {new Date(data.fetchedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+              {new Date(data.fetchedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}) + ' IST'}
             </p>
           </div>
 

@@ -1305,7 +1305,7 @@ def rewrite_and_optimize_article(
     snippet_only: bool = False,
 ) -> RewrittenEditorial:
     """Rewrite news prose and generate complete SEO fields purely in Python (zero models/API keys)."""
-    if (country_code or "").upper() == "GL" or (country_name or "").upper() == "GL":
+    if (country_code or "").upper() == "ZZ" or (country_name or "").upper() == "ZZ":
         country_name = "Global"
     location_parts = [p for p in [district_name, state_name, country_name] if p and p.strip()]
     # Deduplicate adjacent equal names like ("Puducherry", "Puducherry", "India")

@@ -378,13 +378,16 @@ export default function VisualCustomizerStudio() {
     const el = canvasWrapRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
     const syncSize = () => {
-      setCanvasBoxSize({ w: el.clientWidth || 960, h: el.clientHeight || 700 });
+      const w = el.clientWidth, h = el.clientHeight;
+      if (w && h) setCanvasBoxSize(prev => prev.w === w && prev.h === h ? prev : {w,h});
     };
     syncSize();
     const ro = new ResizeObserver(syncSize);
     ro.observe(el);
     return () => ro.disconnect();
   }, [showInspectorDock, isFullscreenPreview]);
+
+  const commitSectionResize = useRef<(key: string, patch: Partial<SectionCustomization>) => void>(() => {});
 
   // Load existing theme + listen for live resize messages from the preview iframe
   useEffect(() => {
@@ -553,27 +556,11 @@ export default function VisualCustomizerStudio() {
         setDraftPlacementTarget(data.placementTarget);
         setActiveTab('blocks');
       } else if (data.type === 'STUDIO_RESIZE_SECTION' && typeof data.sectionKey === 'string') {
-        setTheme((prev) => {
-          const prevOverrides = ((prev as any).sectionOverrides || {}) as Record<string, SectionCustomization>;
-          const current = prevOverrides[data.sectionKey] || {};
-          const nextOverrides: Record<string, SectionCustomization> = {
-            ...prevOverrides,
-            [data.sectionKey]: {
-              ...current,
-              ...(typeof data.minHeight === 'string' ? { minHeight: data.minHeight } : {}),
-              ...(typeof data.maxWidth === 'string' ? { maxWidth: data.maxWidth } : {}),
-              ...(typeof data.paddingY === 'string' ? { paddingY: data.paddingY } : {}),
-            },
-          };
-          const next = normalizeTheme({ ...prev, sectionOverrides: nextOverrides } as any);
-          applyThemeToDOM(next);
-          try {
-            localStorage.setItem('nesture_theme', JSON.stringify(next));
-          } catch {}
-          postToMirror({ type: 'THEME_UPDATE', theme: next });
-          return next;
+        commitSectionResize.current(data.sectionKey, {
+          ...(typeof data.minHeight === 'string' ? { minHeight: data.minHeight } : {}),
+          ...(typeof data.maxWidth === 'string' ? { maxWidth: data.maxWidth } : {}),
+          ...(typeof data.paddingY === 'string' ? { paddingY: data.paddingY } : {}),
         });
-        setHasChanges(true);
       } else if (data.type === 'STUDIO_SECTION_ACTION' && typeof data.sectionKey === 'string') {
         const key = data.sectionKey as string;
         const action = data.action as 'hide' | 'show' | 'up' | 'down';
@@ -796,7 +783,9 @@ export default function VisualCustomizerStudio() {
     };
 
     const handleMessage = (event: MessageEvent) => {
-      handleStudioPayload(event.data);
+      if (event.origin === location.origin && event.source === iframeRef.current?.contentWindow) {
+        handleStudioPayload(event.data);
+      }
     };
 
     let channel: BroadcastChannel | null = null;
@@ -1189,7 +1178,7 @@ export default function VisualCustomizerStudio() {
       if (res.ok) {
         setSaveSuccess(true);
         setHasChanges(false);
-        setIframeKey((prev) => prev + 1);
+        // The iframe already has this draft. Keep the editor selection and scroll position.
         setTimeout(() => setSaveSuccess(false), 4000);
       } else {
         alert('Failed to publish changes to live site.');
@@ -1274,6 +1263,10 @@ export default function VisualCustomizerStudio() {
     setHasChanges(true);
     broadcastTheme(updated);
   };
+
+  useEffect(() => {
+    commitSectionResize.current = handleUpdateSectionOverride;
+  });
 
   const handleResetSectionOverride = (sectionKey: string) => {
     const prevOverrides = { ...(((theme as any).sectionOverrides || {}) as Record<string, SectionCustomization>) };
@@ -1528,7 +1521,7 @@ export default function VisualCustomizerStudio() {
 
       {/* Success Notification Alert */}
       {saveSuccess && (
-        <div className="p-2.5 bg-emerald-950/90 border-b border-emerald-600/60 text-emerald-200 text-xs font-bold flex items-center justify-between px-6">
+        <div role="status" className="fixed z-[80] bottom-4 inset-x-4 sm:inset-x-auto sm:right-6 gap-5 rounded-xl shadow-xl p-2.5 bg-emerald-950/90 border-b border-emerald-600/60 text-emerald-200 text-xs font-bold flex items-center justify-between px-6">
           <div className="flex items-center space-x-2">
             <CheckCircle size={15} className="text-emerald-400" />
             <span>All visual and layout adjustments published live! Live site is updated.</span>
@@ -1547,7 +1540,7 @@ export default function VisualCustomizerStudio() {
       {/* ========================================================================= */}
       {/* 2. MAIN WORKSPACE: FIGMA 3-PANE STUDIO (LAYERS | LIVE CANVAS | INSPECTOR) */}
       {/* ========================================================================= */}
-      <main className="flex-1 grid grid-cols-1 xl:grid-cols-12 gap-3 p-3 min-h-0 overflow-hidden">
+      <main className="flex-1 grid grid-cols-1 auto-rows-fr xl:grid-cols-12 gap-3 p-3 min-h-0 overflow-hidden">
         {/* CENTER: EXPANSIVE LIVE WEBSITE MIRROR (9 COLS OR FULL) */}
         <section
           className={`${
@@ -1662,16 +1655,16 @@ export default function VisualCustomizerStudio() {
           {/* LIVE MIRROR CANVAS CONTAINER */}
           <div
             ref={canvasWrapRef}
-            className={`flex-1 flex flex-col items-center justify-start overflow-auto rounded-xl p-2 border relative min-h-0 transition-colors duration-300 ${studio.mirrorCanvas}`}
+            className={`flex-1 flex flex-col items-center justify-start overflow-auto min-w-0 [overflow-anchor:none] rounded-xl p-2 border relative min-h-0 transition-colors duration-300 ${studio.mirrorCanvas}`}
           >
             {(() => {
               const targetW =
                 previewDevice === 'desktop' ? 1440 : previewDevice === 'tablet' ? 768 : 375;
-              const availW = Math.max(320, canvasBoxSize.w - 16);
-              const availH = Math.max(320, canvasBoxSize.h - 16);
+              const availW = Math.max(1, canvasBoxSize.w - 16);
+              const availH = Math.max(1, canvasBoxSize.h - 16);
               const scale =
                 canvasZoom === 'fit'
-                  ? Math.min(1, Number((availW / targetW).toFixed(4)))
+                  ? Math.min(1, availW / targetW)
                   : Number(canvasZoom) / 100;
               const isNative100 = canvasZoom === '100';
               const outerW = isNative100
@@ -1688,9 +1681,9 @@ export default function VisualCustomizerStudio() {
                     maxWidth: isNative100 && previewDevice === 'desktop' ? '100%' : undefined,
                     height: outerH,
                     minHeight: isNative100 ? '100%' : undefined,
-                    transition: 'width 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
+                    boxSizing: 'border-box',
                   }}
-                  className="rounded-xl overflow-hidden shadow-2xl bg-white border border-slate-700/50 relative flex-shrink-0"
+                  className="rounded-xl overflow-hidden shadow-2xl bg-white ring-1 ring-slate-700/50 relative flex-shrink-0"
                 >
                   <div
                     style={
@@ -1723,7 +1716,7 @@ export default function VisualCustomizerStudio() {
 
         {/* RIGHT: USER-FRIENDLY STUDIO CONTROLS DOCK */}
         {showInspectorDock && !isFullscreenPreview && (
-        <aside className="xl:col-span-3 flex flex-col space-y-3 bg-white text-slate-900 rounded-2xl p-3.5 shadow-2xl border border-slate-200/90 overflow-y-auto min-h-0">
+        <aside className="xl:col-span-3 min-w-0 [scrollbar-gutter:stable] flex flex-col space-y-3 bg-white text-slate-900 rounded-2xl p-3.5 shadow-2xl border border-slate-200/90 overflow-y-auto min-h-0">
           {/* Studio Dock Navigation Tabs (Color-Coded & Easy to Identify) */}
           <div className="grid grid-cols-4 gap-1.5 p-1.5 bg-slate-100/90 rounded-xl border border-slate-200/90 text-[10px] font-bold">
             <button
@@ -1997,6 +1990,42 @@ export default function VisualCustomizerStudio() {
                     </button>
                   </div>
                 </div>
+
+                {selectedSectionKey === 'site-footer' && (
+                  <div className="space-y-2 text-xs text-slate-700">
+                    <div className="grid grid-cols-2 gap-2">
+                      {(['minHeight', 'maxWidth'] as const).map((field) => (
+                        <label key={field}>
+                          {field === 'minHeight' ? 'Min height (px)' : 'Max width (px)'}
+                          <input
+                            key={sec[field] || 'auto'}
+                            type="number" min={field === 'minHeight' ? 60 : 320} max={3000}
+                            placeholder="Auto" defaultValue={parseInt(sec[field] || '', 10) || ''}
+                            className="mt-1 w-full rounded-md border border-slate-300 bg-white p-2"
+                            onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+                            onBlur={e => {
+                              const input = e.currentTarget;
+                              const value = input.value ? Math.max(Number(input.min), Math.min(3000, Math.round(input.valueAsNumber))) + 'px' : undefined;
+                              input.value = value ? String(parseInt(value, 10)) : '';
+                              if (value !== sec[field]) handleUpdateSectionOverride(selectedSectionKey, { [field]: value });
+                            }}
+                          />
+                        </label>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      className="w-full rounded-lg border border-slate-200 bg-white py-2 font-semibold text-slate-700 hover:bg-slate-50 disabled:text-slate-400"
+                      disabled={!sec.minHeight && !sec.maxWidth && !sec.paddingY}
+                      onClick={() => handleUpdateSectionOverride(selectedSectionKey, {
+                        minHeight: undefined, maxWidth: undefined, paddingY: undefined,
+                      })}
+                    >
+                      Fit content &amp; use full width
+                    </button>
+                    <p className="text-[11px]">Auto fits the footer to its content. A larger minimum height adds space below the links.</p>
+                  </div>
+                )}
 
                 {/* 2. Colors */}
                 <div className="space-y-1.5">

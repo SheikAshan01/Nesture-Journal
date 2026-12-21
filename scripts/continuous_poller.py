@@ -1,5 +1,5 @@
-"""Nesture Journal - Continuous 5-Minute All-India & Worldwide Real Estate News Poller Daemon
-Runs every 5 minutes (300s) to poll:
+"""Nesture Journal - Daily All-India & Worldwide Real Estate News Poller Daemon
+Runs every 10 minutes to poll:
   1. All active Indian RSS feeds across South, West, North, East, Central, Northeast & National
   2. Rotating 60-district batch across all Indian LGD districts (Bing + Google News RSS fallback)
   3. Rotating 35-source batch across Worldwide News Sources (scanning [:15] items)
@@ -43,7 +43,7 @@ from app.geography.overseas_subdivisions import (
     has_conflicting_country_signal,
 )
 
-POLL_INTERVAL_SECONDS = 300  # 5 minutes
+
 
 ZONES = {
     "SOUTH": ["IN-TN", "IN-KA", "IN-TG", "IN-AP", "IN-KL", "IN-PY"],
@@ -606,7 +606,7 @@ async def poll_district_batch(cycle_idx: int, stats: dict):
         sa_db.close()
 
 async def poll_worldwide_batch(cycle_idx: int, rss_provider: RSSFeedProvider, settings, stats: dict):
-    """Poll a rotating 35-source slice of WorldwideNewsSource every 5 minutes (scanning [:15] items)."""
+    """Poll a rotating 35-source slice of WorldwideNewsSource once per cycle (scanning [:15] items)."""
     db = SessionLocal()
     sources = db.query(WorldwideNewsSource).filter(WorldwideNewsSource.isEnabled == True).order_by(WorldwideNewsSource.id).all()
     if not sources:
@@ -621,7 +621,7 @@ async def poll_worldwide_batch(cycle_idx: int, rss_provider: RSSFeedProvider, se
         for c in db.query(GeoCountry).all()
     }
     ww_info = [
-        (w.id, w.name, w.feedUrl, *country_map.get(w.countryId, ("GL", "Global", "Global")), w.language)
+        (w.id, w.name, w.feedUrl, *country_map.get(w.countryId, ("ZZ", "Global", "Global")), w.language)
         for w in ww_slice if w.feedUrl
     ]
     db.close()
@@ -924,7 +924,7 @@ async def run_single_cycle(cycle_idx: int):
     await poll_country_batch(cycle_idx, stats)
     await poll_overseas_subdivision_batch(cycle_idx, stats)
 
-    # Every 15 minutes (every 3rd 5-minute cycle), discover & add a few real, non-duplicate publisher websites
+    # Every third cycle, discover & add a few real, non-duplicate publisher websites
     if cycle_idx % 3 == 0:
         try:
             pub_res = await discover_and_sync_real_publishers(
@@ -933,11 +933,11 @@ async def run_single_cycle(cycle_idx: int):
                 max_new_this_run=15,
             )
             print(
-                f"[15m Source Discovery] Scanned {pub_res['feeds_scanned']} feeds | Added {pub_res['inserted']} real unique sources (Total: {pub_res['total_after']})",
+                f"[Source Discovery] Scanned {pub_res['feeds_scanned']} feeds | Added {pub_res['inserted']} real unique sources (Total: {pub_res['total_after']})",
                 flush=True,
             )
         except Exception as pub_err:
-            print(f"[15m Source Discovery] Notice: {pub_err}", flush=True)
+            print(f"[Source Discovery] Notice: {pub_err}", flush=True)
 
     # Strictly preserve Unpublished Queue policy — NEVER auto-publish!
     db = SessionLocal()
@@ -959,21 +959,17 @@ async def run_single_cycle(cycle_idx: int):
     db.close()
 
 async def main():
-    print("=" * 72, flush=True)
-    print("NESTURE JOURNAL - 24/7 CONTINUOUS 5-MINUTE NEWS POLLER DAEMON ACTIVE", flush=True)
-    print(f"Interval: Every {POLL_INTERVAL_SECONDS}s (5 mins) | Zero Tokens ($0.00 Spend Guardrail)", flush=True)
-    print("=" * 72, flush=True)
-
+    print('Standalone collector runs every 10 minutes. Use only one scheduler.', flush=True)
     cycle_idx = 0
     while True:
+        now = datetime.now(timezone.utc)
+        next_run = now.replace(second=0, microsecond=0) + timedelta(minutes=10-now.minute%10)
+        await asyncio.sleep((next_run - now).total_seconds())
         try:
             await run_single_cycle(cycle_idx)
-        except Exception as e:
-            print(f"[ERROR] Cycle encountered error: {e}", flush=True)
-        
+        except Exception as exc:
+            print(f'[ERROR] Collection failed: {exc}', flush=True)
         cycle_idx += 1
-        print(f"Sleeping for {POLL_INTERVAL_SECONDS} seconds (5 minutes) until next cycle...\n", flush=True)
-        await asyncio.sleep(POLL_INTERVAL_SECONDS)
 
 if __name__ == "__main__":
     asyncio.run(main())
