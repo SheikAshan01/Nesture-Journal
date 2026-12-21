@@ -14,12 +14,19 @@ export async function POST(req: NextRequest) {
     if (auth.errorResponse) return auth.errorResponse;
 
     const parsed = z
-      .object({ categorySlug: z.string().max(150), confirmation: z.string().optional() })
+      .object({ categorySlug: z.string().max(150), country:z.string().max(2).optional(),
+        state:z.string().max(160).optional(), district:z.string().max(160).optional(),
+        query:z.string().max(200).optional(), confirmation: z.string().optional() })
       .strict()
       .safeParse(await req.json().catch(() => null));
     if (!parsed.success) return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
     const { categorySlug, confirmation } = parsed.data;
+    const { country, state, district, query } = parsed.data;
     const where = {
+      ...(country ? {countryCode:country.toUpperCase()} : {}),
+      ...(state ? {stateName:state} : {}),
+      ...(district ? {districtName:district} : {}),
+      ...(query ? {AND:[{OR:['title','shortDescription','content'].map(field=>({[field]:{contains:query,mode:'insensitive'}}))}]} : {}),
       isDeleted: false,
       status: { in: ['DRAFT', 'PENDING_APPROVAL'] },
       relevanceStatus: 'RELEVANT',
@@ -37,7 +44,7 @@ export async function POST(req: NextRequest) {
       latest.some((y) => y.id === x.id && y.passed && +y.updatedDate === +x.updatedDate),
     );
     const fingerprint = createHash('sha256')
-      .update(JSON.stringify([categorySlug, eligible]))
+      .update(JSON.stringify([categorySlug, country, state, district, query, eligible]))
       .digest('hex');
     if (!confirmation) return NextResponse.json({ count: eligible.length, confirmation: fingerprint });
     if (!eligible.length || fingerprint !== confirmation)

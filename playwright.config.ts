@@ -15,6 +15,11 @@ export default defineConfig({
     trace: 'on-first-retry',
   },
   projects: [
+    ...(process.env.CROSS_BROWSER === "1" ? [
+      { name: "Firefox", use: { ...devices["Desktop Firefox"] } },
+      { name: "WebKit", use: { ...devices["Desktop Safari"] } },
+      { name: "Edge", use: { ...devices["Desktop Edge"], channel: "msedge" } },
+    ] : []),
     {
       name: 'Chromium',
       use: { ...devices['Desktop Chrome'] },

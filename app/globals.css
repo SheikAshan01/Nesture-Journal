@@ -385,3 +385,8 @@ html[data-studio-preview] body { overflow: clip visible; }
 .site-footer[data-sized] .footer-credits {
   padding-top: min(24px, var(--footer-space));
 }
+
+#story-body .article-rich-html-content, #story-body > p { font-size: var(--reading-size, 100%); }
+#story-body.night-reading { background-color: #102032; padding: clamp(14px, 3vw, 32px); border-radius: 14px; }
+#story-body.night-reading, #story-body.night-reading :is(div,p,span,li,h2,h3,h4,strong,em,blockquote) { color: #edf3f8 !important; background-color: #102032 !important; }
+#story-body.night-reading a { color: #73e7bc !important; }

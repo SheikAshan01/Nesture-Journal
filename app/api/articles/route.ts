@@ -1,3 +1,5 @@
+import {publicationTime} from '@/lib/editorial';
+import { guardPublication, PublicationHold } from '@/lib/draft-checks';
 import {checkSavedDraft} from '@/lib/draft-checks';
 import {validEditorialInput} from '@/lib/editorial';
 import { NextRequest, NextResponse } from 'next/server';
@@ -125,6 +127,9 @@ export async function GET(req: NextRequest) {
       ];
     }
 
+    if (where.status === 'PUBLISHED') {
+      where.AND = [{OR:[{publicationDate:null},{publicationDate:{lte:new Date()}}]}];
+    }
     const includeContent = searchParams.get('includeContent') === '1' || requestsUnpublished;
     const isPublicPublishedList = !requestsUnpublished && where.status === 'PUBLISHED';
 
@@ -328,10 +333,8 @@ export async function POST(req: NextRequest) {
 
     const readingTime = calculateReadingTime(sanitizedContent);
 
-    const publicationDate =
-      status === 'PUBLISHED'
-        ? new Date()
-        : null;
+    const publicationDate=status==='PUBLISHED'?publicationTime(body.publicationDate):null;
+    if(status==='PUBLISHED' && !publicationDate)return NextResponse.json({error:'Choose a valid publication date or schedule for later.'},{status:400});
 
     const normalizedCountry = (countryCode || 'IN').toString().trim().toUpperCase();
     const normalizedState = stateName ? stateName.toString().trim() : null;
@@ -339,38 +342,42 @@ export async function POST(req: NextRequest) {
     const normalizedContinent =
       continent?.toString().trim() || (normalizedCountry === 'IN' ? 'Asia' : 'Global');
 
-    const article = await prisma.article.create({
-      data: {
-        title,
-        slug,
-        shortDescription,
-        content: sanitizedContent,
-        featuredImage: featuredImage || null,
-        imageAlt: imageAlt || null,
-        categoryId,
-        subcategoryId: subcategoryId || null,
-        authorId,
-        originalLanguage:body.originalLanguage,
-        scheduledPost:status==='SCHEDULED'?{create:{scheduledFor:new Date(scheduledFor)}}:undefined,
-        status,
-        editorialReadiness: status === 'PUBLISHED' ? 'PUBLISHED' : 'NEEDS_EDITORIAL_REVIEW',
-        readingTime,
-        publicationDate,
-        isFeatured: Boolean(isFeatured),
-        isTrending: Boolean(isTrending),
-        isBreaking: Boolean(isBreaking),
-        seoTitle: seoTitle || title,
-        seoDescription: seoDescription || shortDescription,
-        canonicalUrl: canonicalUrl || null,
-        sourceAttribution: sourceAttribution || null,
-        sourceName: sourceName || null,
-        sourceUrl: sourceUrl || null,
-        countryCode: normalizedCountry,
-        stateName: normalizedState,
-        districtName: normalizedDistrict,
-        continent: normalizedContinent,
-        realEstateCategory: realEstateCategory || null,
-      },
+    const article = await prisma.$transaction(async (tx) => {
+      const saved = await tx.article.create({
+        data: {
+          title,
+          slug,
+          shortDescription,
+          content: sanitizedContent,
+          featuredImage: featuredImage || null,
+          imageAlt: imageAlt || null,
+          categoryId,
+          subcategoryId: subcategoryId || null,
+          authorId,
+          originalLanguage:body.originalLanguage,
+          scheduledPost:status==='SCHEDULED'?{create:{scheduledFor:new Date(scheduledFor)}}:undefined,
+          status,
+          editorialReadiness: status === 'PUBLISHED' ? 'PUBLISHED' : 'NEEDS_EDITORIAL_REVIEW',
+          readingTime,
+          publicationDate,
+          isFeatured: Boolean(isFeatured),
+          isTrending: Boolean(isTrending),
+          isBreaking: Boolean(isBreaking),
+          seoTitle: seoTitle || title,
+          seoDescription: seoDescription || shortDescription,
+          canonicalUrl: canonicalUrl || null,
+          sourceAttribution: sourceAttribution || null,
+          sourceName: sourceName || null,
+          sourceUrl: sourceUrl || null,
+          countryCode: normalizedCountry,
+          stateName: normalizedState,
+          districtName: normalizedDistrict,
+          continent: normalizedContinent,
+          realEstateCategory: realEstateCategory || null,
+        },
+      });
+      await guardPublication(tx, saved);
+      return saved;
     });
 
     // Attach tags if provided
@@ -407,6 +414,8 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, article }, { status: 201 });
   } catch (error) {
+    if (error instanceof PublicationHold) return NextResponse.json({error:error.message},{status:422});
+    if ((error as {code?:string})?.code === 'P2025') return NextResponse.json({error:'Article changed. Reload before saving.'},{status:409});
     console.error('Article creation error:', error);
     return safeServerError('Failed to create article');
   }

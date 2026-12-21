@@ -246,7 +246,7 @@ function ArticlesDeskContent() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
-          body: JSON.stringify({ categorySlug: selectedCategory || '', confirmation:bulk.confirmation }),
+          body: JSON.stringify({ categorySlug: selectedCategory || '', country:filterCountry, state:filterState, district:filterDistrict, query:searchQuery, confirmation:bulk.confirmation }),
         });
         if (res.status === 401) {
           setActionMessage('Session expired. Redirecting to login...');
@@ -477,12 +477,12 @@ function ArticlesDeskContent() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
-              {counts.unpublished > 0 && (
+              {counts.unpublished > 0 && !storyFilter && (
                 <button
                   type="button"
                   onClick={async (e) => {
                     const rect = e.currentTarget.getBoundingClientRect();
-                    const preview = await fetch('/api/articles/publish-all',{method:'POST',body:JSON.stringify({categorySlug:selectedCategory || ''})}).then(r=>r.json()).catch(()=>null);
+                    const preview = await fetch('/api/articles/publish-all',{method:'POST',body:JSON.stringify({categorySlug:selectedCategory || '', country:filterCountry, state:filterState, district:filterDistrict, query:searchQuery})}).then(r=>r.json()).catch(()=>null);
                     if (!preview?.count) {setActionMessage(preview?.error || 'No stories available for bulk publishing. You can still open drafts individually.');return;}
                     setBulk(preview);
                     setPublishConfirm({
@@ -1438,7 +1438,7 @@ function ArticlesDeskContent() {
                   <p className="text-xs text-slate-500 mt-0.5">
                     {publishConfirm.mode === 'all'
                       ? selectedCategory
-                        ? `Only eligible articles in this sector will go live immediately.`
+                        ? `Only eligible articles matching this sector and the active filters will go live.`
                         : 'Only eligible articles in this batch (up to 100) will be published live to your website.'
                       : publishConfirm.currentStatus === 'PUBLISHED'
                       ? 'This article will be removed from the live site and moved to Unpublished.'

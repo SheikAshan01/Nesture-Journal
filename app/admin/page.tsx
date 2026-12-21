@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import EditorialHealth from '@/components/admin/EditorialHealth';
 import AdminLayout from '@/components/admin/AdminLayout';
 import {
   Eye,
@@ -243,6 +244,7 @@ export default function AdminDashboardPage() {
           </Link>
         </div>
 
+        <EditorialHealth />
         {/* Market Benchmarks & Pan-India/Global Coverage (Moved from Public Widget) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           {/* 3 Market & Network KPI Cards */}

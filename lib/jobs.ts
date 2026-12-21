@@ -1,9 +1,14 @@
-import { checkPendingDrafts, monitorServices } from './draft-checks';
+import { checkPendingDrafts, monitorServices, guardPublication, PublicationHold } from './draft-checks';
 import prisma from '@/lib/db';
 import nodemailer from 'nodemailer';
 
 export async function runJobs() {
   const now = new Date();
+  // A terminated collector cannot finish its run record. Preserve the historical counters.
+  await prisma.scrapeRun.updateMany({
+    where: {status:'RUNNING', completedAt:null, startedAt:{lt:new Date(now.getTime()-6*3600000)}},
+    data:{status:'FAILED',completedAt:now},
+  });
   const due = await prisma.scheduledPost.findMany({
     where: { status: 'PENDING', scheduledFor: { lte: now } },
     orderBy: { scheduledFor: 'asc' },
@@ -13,23 +18,32 @@ export async function runJobs() {
   for (const item of due) {
     published += await prisma.$transaction(async (tx) => {
       const match = { id: item.id, status: 'PENDING', scheduledFor: item.scheduledFor };
-      const result = await tx.article.updateMany({
-        where: {
-          id: item.articleId,
-          status: 'SCHEDULED',
-          isDeleted: false,
-          relevanceStatus: 'RELEVANT',
-          editorialReadiness: { not: 'REJECTED' },
-          scheduledPost: { is: match },
-        },
-        data: { status: 'PUBLISHED', publicationDate: now, editorialReadiness: 'PUBLISHED' },
+      const article = await tx.article.findFirst({
+        where: {id:item.articleId, status:'SCHEDULED',isDeleted:false, scheduledPost:{is:match}},
+        select:{id:true,status:true,updatedDate:true},
       });
+      let ready = false;
+      if (article) {
+        try {
+          await guardPublication(tx, article);
+          ready = true;
+        } catch (error) {
+          if (!(error instanceof PublicationHold)) throw error;
+        }
+        const changed = await tx.article.updateMany({
+          where: { ...article, scheduledPost: {is:match}, isDeleted:false },
+          data: ready
+            ? { status:'PUBLISHED', publicationDate:now, editorialReadiness:'PUBLISHED' }
+            : { status:'DRAFT', publicationDate:null, editorialReadiness:'NEEDS_EDITORIAL_REVIEW' },
+        });
+        if (!changed.count) return 0;
+      }
       const claimed = await tx.scheduledPost.updateMany({
         where: match,
-        data: { status: result.count ? 'PROCESSED' : 'CANCELLED' },
+        data: { status: ready ? 'PROCESSED' : 'CANCELLED' },
       });
-      if (result.count && !claimed.count) throw new Error('Schedule changed during publishing');
-      return result.count;
+      if (article && !claimed.count) throw new Error('Schedule changed during publishing');
+      return Number(ready);
     });
   }
   const checked = await checkPendingDrafts()

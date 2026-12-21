@@ -1,3 +1,4 @@
+import { guardPublication, PublicationHold } from '@/lib/draft-checks';
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
@@ -78,23 +79,27 @@ export async function POST(
         ? continent
         : existing.continent || (nextCountry === 'IN' ? 'Asia' : 'Global');
 
-    const article = await prisma.article.update({
-      where: { id },
-      data: {
-        status: newStatus,
-        scheduledPost: existing.status === 'SCHEDULED' ? {delete:true} : undefined,
-        editorialReadiness,
-        publicationDate: action === 'UNPUBLISH' ? null : publicationDate,
-        countryCode: nextCountry,
-        stateName: nextState,
-        districtName: nextDistrict,
-        continent: nextContinent,
-        categoryId: categoryId || existing.categoryId,
-      },
-      include: {
-        category: true,
-        author: true,
-      },
+    const article = await prisma.$transaction(async (tx) => {
+      const saved = await tx.article.update({
+        where: { id, updatedDate: existing.updatedDate },
+        data: {
+          status: newStatus,
+          scheduledPost: existing.status === 'SCHEDULED' ? {delete:true} : undefined,
+          editorialReadiness,
+          publicationDate: action === 'UNPUBLISH' ? null : publicationDate,
+          countryCode: nextCountry,
+          stateName: nextState,
+          districtName: nextDistrict,
+          continent: nextContinent,
+          categoryId: categoryId || existing.categoryId,
+        },
+        include: {
+          category: true,
+          author: true,
+        },
+      });
+      await guardPublication(tx, saved, existing);
+      return saved;
     });
 
     await logAuditEvent({
@@ -126,6 +131,8 @@ export async function POST(
 
     return NextResponse.json({ success: true, article });
   } catch (error) {
+    if (error instanceof PublicationHold) return NextResponse.json({error:error.message},{status:422});
+    if ((error as {code?:string})?.code === 'P2025') return NextResponse.json({error:'Article changed. Reload before saving.'},{status:409});
     console.error('Publish toggle error:', error);
     return safeServerError('Failed to update publishing status');
   }

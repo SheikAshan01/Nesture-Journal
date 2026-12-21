@@ -24,6 +24,12 @@ test.describe("Phase 5: Article Pipeline, Images, Readiness & Edit Persistence",
         const data = {
           title: "Housing project in Chennai receives planning approval " + i,
           sourceName: "QA desk",
+          content: ["","Chennai council approved a residential layout after reviewing water connections and access roads.",
+            "New housing developments around the western suburbs include parks and community facilities.",
+            "The sporting event will take place next month at the stadium."][i],
+          originalSourceTitle:"Chennai housing report",originalSourceContent:"The housing council discussed planning and access roads.",isAiGenerated:false,originalLanguage:"en",
+          imageRightsStatus:"IMAGE_UNAVAILABLE",imageStatus:"PLACEHOLDER",factCheckStatus:"UNCHECKED",
+          editorialReadiness:"NEEDS_EDITORIAL_REVIEW",sourceContentStatus:"PARTIAL_SOURCE",
           featuredImage: null,
           status: "DRAFT",
           isDeleted: false,
@@ -133,6 +139,17 @@ test.describe("Phase 5: Article Pipeline, Images, Readiness & Edit Persistence",
       .first()
       .inputValue();
     expect(reloadedTitle).toBe(updatedTitle);
+    const versions=await page.request.get('/api/articles/'+targetId+'/revisions');
+    expect(versions.ok()).toBe(true);
+    expect((await versions.json())[0].title).toBe(origTarget.article.title);
+    await page.getByRole('button',{name:'Mobile preview',exact:true}).click();
+    await expect(page.getByRole('button',{name:'Close preview'})).toBeVisible();
+    await page.getByRole('button',{name:'Close preview'}).click();
+    await titleInput.fill('Unsaved local recovery test');
+    await expect(page.getByText('Text saved in this tab')).toBeVisible();
+    await page.reload();
+    await page.getByRole('button',{name:'Restore text'}).click();
+    await expect(titleInput).toHaveValue('Unsaved local recovery test');
 
     // Verify Publish -> Unpublish preserves title, source, and leaves no unintended published record
     const pubRes = await page.evaluate(async (id) => {

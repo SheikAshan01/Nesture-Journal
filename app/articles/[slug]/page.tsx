@@ -30,7 +30,7 @@ interface ArticlePageProps {
 
 export async function generateMetadata({ params }: ArticlePageProps): Promise<Metadata> {
   const article = await prisma.article.findUnique({
-    where: { slug: (await params).slug, status: 'PUBLISHED', isDeleted: false },
+    where: { slug: (await params).slug, status: 'PUBLISHED', isDeleted: false, OR:[{publicationDate:null},{publicationDate:{lte:new Date()}}] },
     include: { category: true, author: true, tags: { include: { tag: true } } },
   });
 
@@ -108,7 +108,7 @@ export const revalidate = 0;
 
 export default async function ArticleDetailPage({ params }: ArticlePageProps) {
   const article = await prisma.article.findUnique({
-    where: { slug: (await params).slug, status: 'PUBLISHED', isDeleted: false },
+    where: { slug: (await params).slug, status: 'PUBLISHED', isDeleted: false, OR:[{publicationDate:null},{publicationDate:{lte:new Date()}}] },
     include: {
       category: true,
       subcategory: true,
@@ -166,6 +166,7 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
       headline: article.seoTitle || article.title,
       description: article.seoDescription || article.shortDescription,
       image: article.featuredImage ? [article.featuredImage] : [],
+      inLanguage: article.originalLanguage,
       datePublished: article.publicationDate?.toISOString(),
       dateModified: article.updatedDate.toISOString(),
       articleSection: article.category.name,
@@ -370,7 +371,7 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
         )}
 
         {/* Article Body Content */}
-        <div id="story-body" lang={article.originalLanguage} className="prose prose-lg max-w-none text-editorialText-primary font-sans leading-relaxed space-y-6">
+        <div id="story-body" lang={article.originalLanguage || "en"} className="prose prose-lg max-w-none text-editorialText-primary font-sans leading-relaxed space-y-6">
           {article.content.includes('<') ? (
             <div
               className="article-rich-html-content space-y-4 text-base sm:text-[17px] leading-relaxed"

@@ -17,7 +17,7 @@ export async function GET() {
   try {
     const [articles, categories, subcategories] = await Promise.all([
       prisma.article.findMany({
-        where: { status: 'PUBLISHED', isDeleted: false },
+        where: { status: 'PUBLISHED', isDeleted: false, OR:[{publicationDate:null},{publicationDate:{lte:new Date()}}] },
         select: { slug: true, title: true, featuredImage: true, updatedDate: true, publicationDate: true },
         orderBy: { publicationDate: 'desc' },
         take: 5000,
@@ -33,6 +33,7 @@ export async function GET() {
     const baseUrl = getSiteUrl();
 
     const staticUrls = [
+      ...['en','ta','hi'].map(lang=>({loc:`${baseUrl}/guides/${lang}`,priority:'0.6',changefreq:'monthly'})),
       { loc: `${baseUrl}/`, priority: '1.0', changefreq: 'hourly' },
       { loc: `${baseUrl}/articles`, priority: '0.9', changefreq: 'hourly' },
       { loc: `${baseUrl}/market-intelligence`, priority: '0.8', changefreq: 'daily' },

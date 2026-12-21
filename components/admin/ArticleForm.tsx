@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { EditorRecovery } from './EditorRecovery';
+import { sanitizeEditorialHtml } from '@/lib/security/sanitize';
 import { useRouter } from 'next/navigation';
 import {
   Sparkles,
@@ -76,12 +78,12 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
   const [slug, setSlug] = useState(initialData?.slug || '');
   const [categoryId, setCategoryId] = useState(initialData?.categoryId || '');
   const [subcategoryId, setSubcategoryId] = useState(initialData?.subcategoryId || '');
-  const [sourceName, setSourceName] = useState(initialData?.sourceName || 'PropNewsTime');
+  const [sourceName, setSourceName] = useState(initialData?.sourceName || '');
   const [sourceUrl, setSourceUrl] = useState(initialData?.sourceUrl || '');
   const [publishDate, setPublishDate] = useState(
     initialData?.publicationDate
       ? new Date(initialData.publicationDate).toISOString().split('T')[0]
-      : new Date().toISOString().split('T')[0]
+      : ''
   );
   const [originalLanguage,setLanguage] = useState(initialData?.originalLanguage || 'en');
   const [schedule,setSchedule] = useState(() => {
@@ -520,6 +522,8 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
       categoryId,
       subcategoryId: subcategoryId || null,
       status: postStatus, originalLanguage,
+      expectedVersion: initialData?.updatedDate,
+      publicationDate: postStatus==='PUBLISHED' && publishDate && publishDate!==initialData?.publicationDate?.slice?.(0,10) ? publishDate : undefined,
       scheduledFor: postStatus==='SCHEDULED' && schedule ? new Date(schedule).toISOString() : undefined,
       isFeatured,
       isTrending,
@@ -556,6 +560,10 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
         return;
       }
 
+      try {
+        const me=await fetch('/api/auth/me',{cache:'no-store'}).then(r=>r.json());
+        if(me.user?.id)sessionStorage.removeItem('nj:editor:'+me.user.id+':'+(initialData?.id||'new'));
+      } catch { /* A failed local cleanup does not undo a server save. */ }
       setSuccess(`Article successfully ${postStatus === 'PUBLISHED' ? 'published' : 'saved as ' + postStatus.toLowerCase()}!`);
       setTimeout(() => {
         router.push(postStatus === 'PUBLISHED' ? '/admin/articles?status=PUBLISHED' : '/admin/articles?status=UNPUBLISHED');
@@ -568,6 +576,13 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
 
   return (
     <div className={`space-y-6 ${isFullscreen ? 'fixed inset-0 z-50 bg-[#F0F2F5] p-6 overflow-y-auto' : ''}`}>
+      <EditorRecovery articleId={initialData?.id} saving={saving}
+        copy={{title,content,shortDescription,originalLanguage}}
+        onLoad={value=>{
+          const safe=sanitizeEditorialHtml(value.content);
+          setTitle(value.title);setShortDescription(value.shortDescription);setLanguage(value.originalLanguage);
+          setContent(safe);if(editorRef.current)editorRef.current.innerHTML=safe;updateStats(safe);
+        }}/>
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#E4E6EB] pb-5">
         <div className="flex items-center space-x-3">
@@ -732,10 +747,11 @@ export default function ArticleForm({ initialData, isEditing = false }: ArticleF
 
           <div>
             <label className="block text-xs font-bold text-[#1C1E21] mb-1.5">
-              Publish Date
+              Publish Date (UTC, leave blank for now)
             </label>
             <input
               type="date"
+              max={new Date().toISOString().slice(0,10)}
               value={publishDate}
               onChange={(e) => setPublishDate(e.target.value)}
               className="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-[#1877F2] focus:bg-white transition"

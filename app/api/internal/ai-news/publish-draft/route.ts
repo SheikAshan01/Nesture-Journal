@@ -179,7 +179,8 @@ export async function POST(req: NextRequest) {
       : null;
 
     const sanitizedContent = sanitizeEditorialHtml(data.content);
-    const readingTime = data.readingTime || calculateReadingTime(sanitizedContent || data.content);
+    if (!sanitizedContent.trim()) return NextResponse.json({error:'No usable article text'}, {status:422});
+    const readingTime = data.readingTime || calculateReadingTime(sanitizedContent);
 
     // 7. Create strictly as DRAFT (never auto-publish)
     const article = await prisma.article.create({
@@ -187,7 +188,7 @@ export async function POST(req: NextRequest) {
         title: data.title,
         slug,
         shortDescription: data.shortDescription,
-        content: sanitizedContent || data.content,
+        content: sanitizedContent,
         featuredImage: safeFeaturedImage,
         imageAlt: safeImageAlt,
         categoryId: category.id,

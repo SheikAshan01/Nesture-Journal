@@ -1,4 +1,10 @@
 // Deterministic evidence for human reviewers. No remote provider or model calls.
+function editorialText(value:string) {
+  return value.replace(/<[^>]*>/g,' ').replace(/&#(x[0-9a-f]+|[0-9]+);/gi,(_,raw:string)=>{
+    const code=raw[0].toLowerCase()==='x'?parseInt(raw.slice(1),16):Number(raw);
+    return code>0 && code<=0x10ffff?String.fromCodePoint(code):' ';
+  }).replace(/&(?:nbsp|amp|apos|quot|lt|gt);/gi,' ');
+}
 export function phrases(input: string) {
   const tokens =
     input
@@ -17,9 +23,9 @@ export function overlap(a: Set<string>, b: Set<string>) {
   return Math.round((100 * count) / Math.max(1, a.size + b.size - count));
 }
 export function evidence(content: string, source: string | null, language: string) {
-  const text = content.replace(/<[^>]*>/g, ' ');
+  const text = editorialText(content);
   const numbers = (s: string) => new Set(s.replace(/(\d),(?=\d)/g, '$1').match(/\d+(?:\.\d+)?%?/g) || []);
-  const from = numbers(source || '');
+  const from = numbers(editorialText(source || ''));
   const current = numbers(text);
   const added = [...current].filter((n) => !from.has(n));
   const missing = [...from].filter((n) => !current.has(n));
@@ -45,6 +51,7 @@ export function evidence(content: string, source: string | null, language: strin
 // Only source-backed stories can become bulk candidates automatically.
 // A hold never deletes, publishes or archives a draft.
 export function passesDraftChecks(x: {
+  manualOriginal?: boolean;
   title: string;
   content: string;
   source: string | null;
@@ -64,8 +71,7 @@ export function passesDraftChecks(x: {
   return (
     !!x.title.trim() &&
     !!x.content.replace(/<[^>]*>/g, '').trim() &&
-    !!x.source?.trim() &&
-    !!x.sourceUrl &&
+    (x.manualOriginal || (!!x.source?.trim() && !!x.sourceUrl)) &&
     x.relevanceStatus === 'RELEVANT' &&
     !['PROCESSING', 'REJECTED', 'NEEDS_SOURCE'].includes(x.editorialReadiness) &&
     !['EXTRACTION_FAILED', 'SOURCE_UNAVAILABLE'].includes(x.sourceContentStatus) &&
@@ -74,7 +80,7 @@ export function passesDraftChecks(x: {
     !['UNAVAILABLE', 'INVALID_FEED', 'ROBOTS_BLOCKED'].includes(x.health || '') &&
     (x.score === null || x.score >= 60) &&
     x.duplicate < 85 &&
-    x.numbersMatch &&
+    (x.manualOriginal || x.numbersMatch) &&
     x.scriptMatches
   );
 }

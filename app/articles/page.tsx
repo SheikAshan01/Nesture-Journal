@@ -44,6 +44,7 @@ export default async function ArticlesPage({ searchParams }: ArticlesPageProps) 
 
   const where: any = {
     status: 'PUBLISHED',
+    AND:[{OR:[{publicationDate:null},{publicationDate:{lte:new Date()}}]}],
     isDeleted: false,
   };
   const filters=await searchParams;
@@ -294,6 +295,11 @@ export default async function ArticlesPage({ searchParams }: ArticlesPageProps) 
           </div>
         </div>
 
+        <nav aria-label="Property guides" className="flex flex-wrap gap-4 text-sm font-semibold text-emerald-800">
+          <Link href="/guides/en">How to read a property report</Link>
+          <Link href="/guides/ta" lang="ta">தமிழ் வழிகாட்டி</Link>
+          <Link href="/guides/hi" lang="hi">हिन्दी मार्गदर्शिका</Link>
+        </nav>
         {/* Cascading Location & Topic Filter Bar */}
         <LocationExplorerFilters
           countries={hierarchyCountries}

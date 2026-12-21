@@ -15,8 +15,10 @@ async function refreshDirectory() {
   if (!existsSync(python) || !existsSync('backups/property-feed') ||
       existsSync('services/ai_engine/.collection_paused')) return;
   const options = { windowsHide: true, timeout: 120000 };
-  const collected = await run(python, ['scripts/collect-property-gal.py', '--recent'], options);
-  if (!/^\d{14} [1-9]/m.test(collected.stdout)) return;
+  const feeds = await run(python, ['scripts/index-collected-feeds.py'], options);
+  const collected = await run(python, ['scripts/collect-property-gal.py', '--recent'], options)
+    .catch(() => ({stdout:''}));
+  if (!/^\d{14} [1-9]/m.test(collected.stdout) && !/domains [1-9]/.test(feeds.stdout)) return;
   const imported = await run(process.execPath, ['scripts/import-property-news.cjs'], options);
   console.log('Publisher directory updated', imported.stdout.trim());
 }
@@ -43,10 +45,29 @@ async function invoke(path, timeout) {
   }
 }
 
+let backupDay = '';
+let lastBackupAttempt = 0;
+let backupRunning = false;
+async function dailyBackup(){
+  const today = new Date().toISOString().slice(0,10);
+  if (today===backupDay || Date.now()-lastBackupAttempt<3600000 || backupRunning || process.env.CMS_BACKUP_DISABLED==='true') return;
+  const python = process.env.CMS_BACKUP_PYTHON || (process.platform==='win32'
+    ? 'services/ai_engine/.venv/Scripts/python.exe' : 'services/ai_engine/.venv/bin/python');
+  backupRunning=true;
+  lastBackupAttempt=Date.now();
+  try {
+    const result = await run(python,['scripts/backup-cms.py'],{windowsHide:true,timeout:600000});
+    console.log(result.stdout.trim());
+    backupDay=today;
+  } catch { console.error('Daily encrypted backup failed. Check the database, Python and backup key.'); }
+  finally { backupRunning=false; }
+}
+
 let lastSlot = Math.floor(Date.now() / 600000);
 function tick() {
   const slot = Math.floor(Date.now() / 600000);
   void invoke('/api/jobs', 55000);
+  void dailyBackup();
   if (slot !== lastSlot) {
     lastSlot = slot;
     void invoke('/api/sources/scrape?cron=1', 590000);

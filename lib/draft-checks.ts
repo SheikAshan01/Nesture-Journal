@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import prisma from '@/lib/db';
 import { evidence, phrases, overlap, passesDraftChecks } from './local-review';
 
@@ -27,84 +28,7 @@ export async function checkSavedDraft(article: { id: string; status: string }) {
 
 export async function checkDrafts(ids: string[]) {
   if (!ids.length) return [];
-  const items = await prisma.article.findMany({
-    where: { ...pending, id: { in: ids } },
-    select: {
-      id: true,
-      title: true,
-      sourceName: true,
-      sourceUrl: true,
-      originalLanguage: true,
-      originalSourceContent: true,
-      content: true,
-      updatedDate: true,
-      editorialReadiness: true,
-      relevanceStatus: true,
-      factCheckStatus: true,
-      sourceContentStatus: true,
-      imageStatus: true,
-      imageRightsStatus: true,
-    },
-  });
-  if (!items.length) return [];
-  const others = await prisma.$queryRaw<Array<{ id: string; title: string; content: string }>>`
-    SELECT id,title,left(content,16000) AS content FROM "Article"
-    WHERE NOT "isDeleted" AND status!='ARCHIVED' ORDER BY "updatedDate" DESC,id LIMIT 200`;
-  const [sources, costs] = await Promise.all([
-    prisma.newsSource.findMany({
-      where: { name: { in: items.map((x) => x.sourceName || '') } },
-      include: { health: true },
-    }),
-    prisma.aIUsageLedger.groupBy({
-      by: ['articleId'],
-      where: { articleId: { in: items.map((x) => x.id) } },
-      _sum: { estimatedCostUsd: true },
-    }),
-  ]);
-  const pool = others.map((x) => ({ ...x, grams: phrases(x.content) }));
-  const rows = items.map(({ content, originalSourceContent, ...x }) => {
-    const src = sources.find((s) => s.name === x.sourceName);
-    const score = src
-      ? Math.max(0, Math.round(src.credibilityScore * 100) - 10 * (src.health?.consecutiveFailures || 0))
-      : null;
-    const grams = phrases(content);
-    let duplicate = 0,
-      match = '';
-    for (const candidate of pool) {
-      if (candidate.id === x.id) continue;
-      const value = overlap(grams, candidate.grams);
-      if (value > duplicate) {
-        duplicate = value;
-        match = candidate.title;
-      }
-    }
-    const details = evidence(content, originalSourceContent, x.originalLanguage);
-    const passed = passesDraftChecks({
-      ...x,
-      content,
-      source: originalSourceContent,
-      duplicate,
-      score,
-      health: src?.health?.status,
-      ...details,
-    });
-    return {
-      id: x.id,
-      updatedDate: x.updatedDate,
-      passed,
-      report: {
-        ...details,
-        factCheckStatus: x.factCheckStatus,
-        health: src?.health?.status,
-        originality: 100 - duplicate,
-        duplicate,
-        match,
-        score,
-        cost: costs.find((c) => c.articleId === x.id)?._sum.estimatedCostUsd || 0,
-      },
-    };
-  });
-
+  const rows = await assess(prisma, ids, false);
   const saved: typeof rows = [];
   await prisma.$transaction(async (tx) => {
     for (const row of rows) {
@@ -174,4 +98,104 @@ export async function monitorServices() {
     (x) => x.limit != null && x.spent >= (x.limit * (budget?.budgetSafetyPercent ?? 80)) / 100,
   );
   return { python, brokenSources: broken.length, budgetAlerts: alerts };
+}
+
+async function assess(db: Prisma.TransactionClient, ids: string[], publishing: boolean) {
+  const items = await db.article.findMany({
+    where: { ...(publishing ? { isDeleted:false } : pending), id: { in: ids } },
+    select: {
+      id: true,
+      title: true,
+      sourceName: true,
+      sourceUrl: true,
+      originalLanguage: true,
+      originalSourceContent: true,
+      originalSourceTitle: true,
+      isAiGenerated: true,
+      content: true,
+      updatedDate: true,
+      editorialReadiness: true,
+      relevanceStatus: true,
+      factCheckStatus: true,
+      sourceContentStatus: true,
+      imageStatus: true,
+      imageRightsStatus: true,
+    },
+  });
+  if (!items.length) return [];
+  const others = await db.$queryRaw<Array<{ id: string; title: string; content: string }>>`
+    SELECT id,title,left(content,16000) AS content FROM "Article"
+    WHERE NOT "isDeleted" AND status!='ARCHIVED' ORDER BY "updatedDate" DESC,id LIMIT 200`;
+  const [sources, costs] = await Promise.all([
+    db.newsSource.findMany({
+      where: { name: { in: items.map((x) => x.sourceName || '') } },
+      include: { health: true },
+    }),
+    db.aIUsageLedger.groupBy({
+      by: ['articleId'],
+      where: { articleId: { in: items.map((x) => x.id) } },
+      _sum: { estimatedCostUsd: true },
+    }),
+  ]);
+  const pool = others.map((x) => ({ ...x, grams: phrases(x.content) }));
+  const rows = items.map(({ content, originalSourceContent, ...x }) => {
+    const src = sources.find((s) => s.name === x.sourceName);
+    const score = src
+      ? Math.max(0, Math.round(src.credibilityScore * 100) - 10 * (src.health?.consecutiveFailures || 0))
+      : null;
+    const grams = phrases(content);
+    let duplicate = 0,
+      match = '';
+    for (const candidate of pool) {
+      if (candidate.id === x.id) continue;
+      const value = overlap(grams, candidate.grams);
+      if (value > duplicate) {
+        duplicate = value;
+        match = candidate.title;
+      }
+    }
+    const details = evidence(content, originalSourceContent, x.originalLanguage);
+    const original = !x.isAiGenerated && !x.originalSourceTitle && !originalSourceContent && !x.sourceUrl && !x.sourceName;
+    const passed = passesDraftChecks({
+      manualOriginal: original,
+      ...x,
+      content,
+      source: originalSourceContent,
+      duplicate,
+      score,
+      health: src?.health?.status,
+      ...details,
+    });
+    return {
+      id: x.id,
+      updatedDate: x.updatedDate,
+      passed,
+      report: {
+        ...details,
+        factCheckStatus: x.factCheckStatus,
+        health: src?.health?.status,
+        originality: 100 - duplicate,
+        duplicate,
+        match,
+        score,
+        cost: costs.find((c) => c.articleId === x.id)?._sum.estimatedCostUsd || 0,
+      },
+    };
+  });
+
+  return rows;
+}
+
+export class PublicationHold extends Error {
+  constructor() {
+    super('Publication blocked. Check the article text, source figures, language, duplicate content and image rights. Save as draft to keep edits.');
+  }
+}
+
+// Run inside the write transaction so a failed check cannot expose an article.
+export async function guardPublication(tx: Prisma.TransactionClient, article: {id:string; status:string}, previous?: {editorialReadiness:string; status:string}) {
+  if (!['PUBLISHED','SCHEDULED'].includes(article.status)) return;
+  if (previous && (previous.status === 'ARCHIVED' || ['PROCESSING','REJECTED','NEEDS_SOURCE'].includes(previous.editorialReadiness))) throw new PublicationHold();
+  const [check] = await assess(tx,[article.id],true);
+  if (!check?.passed) throw new PublicationHold();
 }

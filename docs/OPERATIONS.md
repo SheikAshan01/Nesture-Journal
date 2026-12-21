@@ -14,7 +14,7 @@ To enable single-admin MFA, provision a unique cryptographically random Base32 s
 
 npm run dev starts the app and local minute timer. Use one scheduler in production. On Vercel use vercel.json with a strong CRON_SECRET and a plan supporting minute intervals. On a standalone server use npm start and npm run jobs with the same CRON_SECRET and APP_URL pointing to your own server. Do not enable a second Celery discovery schedule at the same time. Every minute the job processes up to 100 due schedules and 20 mail jobs. Collection runs every ten minutes on the clock. Keep the application and Python service running. Each scheduled batch rotates through India and worldwide feeds. Collection only creates drafts. Scheduled dates use the browser's local time and are stored in UTC. Check failed jobs and pending schedules after downtime.
 
-New stories are checked in the backend and stay under Unpublished Articles. Open /admin/articles and choose Bulk publish to confirm eligible stories. The batch covers up to 100 eligible stories in the selected category or all categories. Other display filters do not restrict the batch. Edits trigger new checks. Individual publish and scheduling remain explicit editorial actions.
+New stories are checked in the backend and stay under Unpublished Articles. Open /admin/articles and choose Bulk publish to confirm eligible stories. The batch covers up to 100 eligible stories in the selected category or all categories. The active search, country, region, district and category restrict the batch. Edits trigger new checks. Individual publish and scheduling remain explicit editorial actions.
 
 ## Key-free local processing
 
@@ -56,3 +56,25 @@ python scripts/check-publisher-domains.py
 ### Confirming headline evidence
 
 The Sources goal counts distinct domains with a matched property headline observed in the last 365 days. URL-only leads are excluded. To revisit those leads, run the CSV audit first, then run `python scripts/verify-property-headlines.py` and repeat the import and audit. The verifier reads only public page metadata from the original host over HTTPS after checking robots.txt. It skips redirects, restrictions and missing or off-topic titles. The recorded date is the archive observation date. Select **Publisher page headline** to inspect direct page matches. This check does not establish ownership, reporting originality or reuse rights.
+
+## Backup and restore
+
+The Node jobs process attempts one encrypted data snapshot per UTC day. Install the Python dependencies from services/ai_engine/requirements.txt in the service virtual environment. CMS_BACKUP_PYTHON can point to another prepared interpreter. CMS_BACKUP_DISABLED=true turns the local job off.
+
+Snapshots are stored in backups/encrypted by default. Keep CMS_BACKUP_DIR on private storage. The first run creates a key at ~/.nesture/backup.key unless CMS_BACKUP_KEY_FILE is set. Restrict access to the service account and keep a recovery copy of the key separately from the encrypted files. Losing the key prevents recovery. Arrange off-site retention and separate backups for uploads, environment settings and location files. Snapshots exclude sessions, recovery tokens and Prisma migration history.
+
+From the project root, substitute the date of an existing file. The restore drill requires local PostgreSQL database creation privileges. It creates a disposable database, runs migrations, restores the rows, checks counts and drops that database.
+
+~~~powershell
+services/ai_engine/.venv/Scripts/python.exe scripts/backup-cms.py --verify backups/encrypted/YYYY-MM-DD.nj
+node scripts/restore-drill.cjs backups/encrypted/YYYY-MM-DD.nj
+~~~
+
+For recovery, migrate an empty replacement database and set RESTORE_DATABASE_URL to that database with a distinct name. Keep DATABASE_URL pointed at the original during restore. Run the same Python command with --restore in place of --verify. Verify administrator sign-in, article counts and media before switching traffic. Keep the scheduler paused during cutover and inspect pending mail and publication jobs before resuming.
+
+## Release checks
+
+- Configure HTTPS APP_URL, SMTP_URL and MAIL_FROM. Test a password recovery link with a controlled mailbox. Reset links expire after 15 minutes. Confirm previous sessions are revoked. No mail is sent by the automated release tests.
+- Check the dashboard for missing article dates, failed jobs, backup time, source health and scheduled posts. Record a full day of successful ten-minute collection windows after deployment. Investigate gaps using the scheduler logs.
+- Set CROSS_BROWSER=1 to enable the additional Firefox, WebKit and installed Edge projects in Playwright. The reader-editions test covers language guides, the news sitemap and two private endpoints.
+- Verify original reporting and republication permission with the publisher before syndication. Direct-feed evidence can be refreshed with python scripts/index-collected-feeds.py from the local collection cache.

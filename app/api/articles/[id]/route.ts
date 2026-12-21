@@ -1,3 +1,5 @@
+import {publicationTime} from '@/lib/editorial';
+import { guardPublication, PublicationHold } from '@/lib/draft-checks';
 import {checkSavedDraft} from '@/lib/draft-checks';
 import {validEditorialInput} from '@/lib/editorial';
 import { NextRequest, NextResponse } from 'next/server';
@@ -101,63 +103,71 @@ export async function PUT(
       body.content !== undefined ? sanitizeEditorialHtml(String(body.content)) : existing.content;
     const readingTime = body.content !== undefined ? calculateReadingTime(sanitizedContent) : existing.readingTime;
 
-    let publicationDate = existing.publicationDate;
-    if (body.status === 'PUBLISHED' && !existing.publicationDate) {
-      publicationDate = new Date();
-    }
-
-    const updated = await prisma.article.update({
-      where: { id },
-      data: {
-        title: body.title !== undefined ? body.title : existing.title,
-        slug: body.slug !== undefined && body.slug !== existing.slug ? body.slug : existing.slug,
-        shortDescription: body.shortDescription !== undefined ? body.shortDescription : existing.shortDescription,
-        content: sanitizedContent,
-        featuredImage: body.featuredImage !== undefined ? body.featuredImage : existing.featuredImage,
-        imageAlt: body.imageAlt !== undefined ? body.imageAlt : existing.imageAlt,
-        imageAttribution: body.imageAttribution !== undefined ? body.imageAttribution : existing.imageAttribution,
-        imageRightsStatus: body.imageRightsStatus !== undefined ? body.imageRightsStatus : existing.imageRightsStatus,
-        imageStatus:
-          body.imageStatus !== undefined
-            ? body.imageStatus
-            : body.featuredImage !== undefined
-            ? body.featuredImage
-              ? 'APPROVED_ORIGINAL'
-              : 'PLACEHOLDER'
-            : existing.imageStatus,
-        categoryId: body.categoryId || existing.categoryId,
-        subcategoryId: body.subcategoryId !== undefined ? body.subcategoryId : existing.subcategoryId,
-        countryCode:
-          body.countryCode !== undefined
-            ? (body.countryCode || 'IN').toString().trim().toUpperCase()
-            : existing.countryCode,
-        continent:
-          body.continent !== undefined
-            ? body.continent
-            : body.countryCode !== undefined
-            ? (body.countryCode || 'IN').toString().trim().toUpperCase() === 'IN'
-              ? 'Asia'
-              : existing.continent || 'Global'
-            : existing.continent,
-        stateName: body.stateName !== undefined ? (body.stateName ? body.stateName.toString().trim() : null) : existing.stateName,
-        districtName: body.districtName !== undefined ? (body.districtName ? body.districtName.toString().trim() : null) : existing.districtName,
-        editorialReadiness: body.status==='PUBLISHED' ? 'PUBLISHED' : 'NEEDS_EDITORIAL_REVIEW',
-        originalLanguage:body.originalLanguage,
-        scheduledPost:schedule ? {upsert:{create:schedule,update:schedule}} : body.status && existing.status==='SCHEDULED' ? {delete:true} : undefined,
-        status: body.status || existing.status,
-        readingTime,
-        publicationDate,
-        isFeatured: body.isFeatured !== undefined ? Boolean(body.isFeatured) : existing.isFeatured,
-        isTrending: body.isTrending !== undefined ? Boolean(body.isTrending) : existing.isTrending,
-        isBreaking: body.isBreaking !== undefined ? Boolean(body.isBreaking) : existing.isBreaking,
-        seoTitle: body.seoTitle !== undefined ? body.seoTitle : existing.seoTitle,
-        seoDescription: body.seoDescription !== undefined ? body.seoDescription : existing.seoDescription,
-        canonicalUrl: body.canonicalUrl !== undefined ? body.canonicalUrl : existing.canonicalUrl,
-        sourceAttribution: body.sourceAttribution !== undefined ? body.sourceAttribution : existing.sourceAttribution,
-        sourceName: body.sourceName !== undefined ? body.sourceName : existing.sourceName,
-        sourceUrl: body.sourceUrl !== undefined ? body.sourceUrl : existing.sourceUrl,
-      },
-      include: { category: true },
+    const publishing=(body.status || existing.status)==='PUBLISHED';
+    const publicationDate=publishing ? publicationTime(body.publicationDate,existing.publicationDate) : null;
+    if(publishing && !publicationDate)return NextResponse.json({error:'Choose a valid publication date or schedule for later.'},{status:400});
+    if(body.expectedVersion && new Date(body.expectedVersion).getTime()!==existing.updatedDate.getTime())
+      return NextResponse.json({error:'This article changed since you opened it. Reload before saving.'},{status:409});
+    const updated = await prisma.$transaction(async (tx) => {
+      const revision = JSON.stringify({title:existing.title,content:existing.content,shortDescription:existing.shortDescription,originalLanguage:existing.originalLanguage});
+      if (body.title !== existing.title || body.content !== existing.content || body.shortDescription !== existing.shortDescription || body.originalLanguage !== existing.originalLanguage) {
+        await tx.$executeRaw`INSERT INTO "ArticleRevision" (id,"articleId",snapshot) VALUES (${crypto.randomUUID()},${id},${revision}::jsonb)`;
+      }
+      const saved = await tx.article.update({
+        where: { id, updatedDate: existing.updatedDate },
+        data: {
+          title: body.title !== undefined ? body.title : existing.title,
+          slug: body.slug !== undefined && body.slug !== existing.slug ? body.slug : existing.slug,
+          shortDescription: body.shortDescription !== undefined ? body.shortDescription : existing.shortDescription,
+          content: sanitizedContent,
+          featuredImage: body.featuredImage !== undefined ? body.featuredImage : existing.featuredImage,
+          imageAlt: body.imageAlt !== undefined ? body.imageAlt : existing.imageAlt,
+          imageAttribution: body.imageAttribution !== undefined ? body.imageAttribution : existing.imageAttribution,
+          imageRightsStatus: body.imageRightsStatus !== undefined ? body.imageRightsStatus : existing.imageRightsStatus,
+          imageStatus:
+            body.imageStatus !== undefined
+              ? body.imageStatus
+              : body.featuredImage !== undefined
+              ? body.featuredImage
+                ? 'APPROVED_ORIGINAL'
+                : 'PLACEHOLDER'
+              : existing.imageStatus,
+          categoryId: body.categoryId || existing.categoryId,
+          subcategoryId: body.subcategoryId !== undefined ? body.subcategoryId : existing.subcategoryId,
+          countryCode:
+            body.countryCode !== undefined
+              ? (body.countryCode || 'IN').toString().trim().toUpperCase()
+              : existing.countryCode,
+          continent:
+            body.continent !== undefined
+              ? body.continent
+              : body.countryCode !== undefined
+              ? (body.countryCode || 'IN').toString().trim().toUpperCase() === 'IN'
+                ? 'Asia'
+                : existing.continent || 'Global'
+              : existing.continent,
+          stateName: body.stateName !== undefined ? (body.stateName ? body.stateName.toString().trim() : null) : existing.stateName,
+          districtName: body.districtName !== undefined ? (body.districtName ? body.districtName.toString().trim() : null) : existing.districtName,
+          editorialReadiness: body.status==='PUBLISHED' ? 'PUBLISHED' : 'NEEDS_EDITORIAL_REVIEW',
+          originalLanguage:body.originalLanguage,
+          scheduledPost:schedule ? {upsert:{create:schedule,update:schedule}} : body.status && existing.status==='SCHEDULED' ? {delete:true} : undefined,
+          status: body.status || existing.status,
+          readingTime,
+          publicationDate,
+          isFeatured: body.isFeatured !== undefined ? Boolean(body.isFeatured) : existing.isFeatured,
+          isTrending: body.isTrending !== undefined ? Boolean(body.isTrending) : existing.isTrending,
+          isBreaking: body.isBreaking !== undefined ? Boolean(body.isBreaking) : existing.isBreaking,
+          seoTitle: body.seoTitle !== undefined ? body.seoTitle : existing.seoTitle,
+          seoDescription: body.seoDescription !== undefined ? body.seoDescription : existing.seoDescription,
+          canonicalUrl: body.canonicalUrl !== undefined ? body.canonicalUrl : existing.canonicalUrl,
+          sourceAttribution: body.sourceAttribution !== undefined ? body.sourceAttribution : existing.sourceAttribution,
+          sourceName: body.sourceName !== undefined ? body.sourceName : existing.sourceName,
+          sourceUrl: body.sourceUrl !== undefined ? body.sourceUrl : existing.sourceUrl,
+        },
+        include: { category: true },
+      });
+      await guardPublication(tx, saved, existing);
+      return saved;
     });
 
     if (Array.isArray(body.tagIds)) {
@@ -192,6 +202,8 @@ export async function PUT(
 
     return NextResponse.json({ success: true, article: updated });
   } catch (error) {
+    if (error instanceof PublicationHold) return NextResponse.json({error:error.message},{status:422});
+    if ((error as {code?:string})?.code === 'P2025') return NextResponse.json({error:'Article changed. Reload before saving.'},{status:409});
     console.error('Update article error:', error);
     return safeServerError('Failed to update article');
   }

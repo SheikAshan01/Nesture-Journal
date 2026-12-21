@@ -9,6 +9,9 @@ test("Audience review and worldwide publisher directory on desktop and mobile", 
   await page.locator("input[type=password]").fill(process.env.E2E_PASSWORD!);
   await page.locator("button[type=submit]").click();
   await page.waitForURL("**/admin");
+  const health=await page.request.get("/api/health/editorial");
+  expect(health.ok()).toBe(true);
+  expect((await health.json()).slots).toBeGreaterThanOrEqual(0);
   await page.goto("/admin/audience");
   await expect(page.getByRole("heading", { name: "Audience & inbox" })).toBeVisible();
   await expect(page.getByText(/No subscribers yet|of \d+$/).first()).toBeVisible({ timeout: 20000 });

@@ -640,6 +640,13 @@ export default function AdminSettingsPage() {
                 <span>{passSaving ? 'Updating Password...' : 'Update Password'}</span>
               </button>
             </div>
+
+            <button type="button" className="mt-4 rounded-lg border border-rose-300 px-4 py-2 text-sm font-bold text-rose-700" onClick={async()=>{
+              if (!confirm('Sign out of every device, including this one?')) return;
+              const r=await fetch('/api/auth/sessions',{method:'DELETE'});
+              if(r.ok){sessionStorage.removeItem('nesture_admin_user');location.assign('/admin/login')}
+              else alert('Could not sign out. Try again.');
+            }}>Sign out on all devices</button>
           </form>
         )}
 

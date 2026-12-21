@@ -15,6 +15,15 @@ export default function AdminLoginPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  const [recovery,setRecovery] = useState<string|null>(null);
+  const [notice,setNotice] = useState('');
+  useEffect(()=>{
+    const token = new URLSearchParams(location.hash.slice(1)).get('reset');
+    if(token){
+      setRecovery(token);
+      history.replaceState(null,'',location.pathname);
+    }
+  },[]);
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -147,6 +156,25 @@ export default function AdminLoginPage() {
               <ArrowRight size={16} />
             </button>
           </form>
+          <button type="button" className="mt-4 text-sm text-sky-200 underline" onClick={()=>{setRecovery('');setNotice('')}}>Forgot password?</button>
+          {recovery!==null && <form method="post" className="mt-4 space-y-3 text-sm text-white" onSubmit={async e=>{
+            e.preventDefault();
+            const value=String(new FormData(e.currentTarget).get('value')||'');
+            setLoading(true);
+            try{
+              const r=await fetch('/api/auth/recovery',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(recovery?{token:recovery,password:value}:{email:value})});
+              setNotice((await r.json()).message);
+              if(r.ok)setRecovery(null);
+            }catch{setNotice('Unable to connect. Please retry.')}finally{setLoading(false)}
+          }}>
+            <label>{recovery?'New password (12+ characters)':'Account email'}
+              <input name="value" type={recovery?'password':'email'} required minLength={recovery?12:undefined}
+                autoComplete={recovery?'new-password':'email'} className="mt-1 w-full rounded-lg bg-slate-800 p-3" />
+            </label>
+            <button className="mt-3 rounded-lg bg-blue-700 px-4 py-2" disabled={loading}>{recovery?'Reset password':'Email recovery link'}</button>
+            <button type="button" className="ml-3" onClick={()=>setRecovery(null)}>Cancel</button>
+          </form>}
+          {notice && <p role="status" className="mt-3 text-sm text-sky-100">{notice}</p>}
         </div>
 
         {/* Footer info */}

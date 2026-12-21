@@ -53,15 +53,13 @@ export async function POST(req: NextRequest) {
     const cleanUsername = rawIdentifier.trim().toLowerCase();
     const password = parsed.data.password;
 
-    const user = await prisma.user.findFirst({
-      where: {
-        OR: [
-          { name: { equals: rawIdentifier.trim(), mode: 'insensitive' } },
-          { email: cleanUsername },
-          ...(cleanUsername === 'admin' ? [{ email: 'admin@nesturejournal.com' }] : []),
-        ],
-      },
+    const email = cleanUsername === 'admin' ? 'admin@nesturejournal.com' : cleanUsername;
+    const candidates = await prisma.user.findMany({
+      where: email.includes('@') ? {email:{equals:email,mode:'insensitive'}} :
+        {name:{equals:rawIdentifier.trim(),mode:'insensitive'}},
+      take:2,
     });
+    const user = candidates.length === 1 ? candidates[0] : null;
 
     if (!user || !user.isActive) {
       recordFailedLogin(ip);

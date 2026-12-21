@@ -35,3 +35,17 @@ describe('Local editorial checks', () => {
     expect(evidence('Housing', null, 'en').sourceOverlap).toBe(null);
   });
 });
+
+import {publicationTime} from '../../lib/editorial';
+it('rejects invalid or future publication days and preserves an unchanged timestamp',()=>{
+  const now=new Date('2026-02-04T08:00:00Z');
+  expect(publicationTime('2026-01-32',null,now)).toBeNull();
+  expect(publicationTime('2026-02-05',null,now)).toBeNull();
+  expect(publicationTime('2026-02-04',null,now)).toEqual(now);
+  expect(publicationTime(undefined,now)).toEqual(now);
+});
+
+it('compares displayed numbers, not HTML character codes',()=>{
+  expect(evidence("Chennai&#x27;s prices rose 5%","Chennai's prices rose 5%",'en').numbersMatch).toBe(true);
+  expect(evidence('Prices rose &#54;%','Prices rose 5%','en').numbersMatch).toBe(false);
+});
