@@ -177,13 +177,61 @@ export async function GET(req: NextRequest) {
       db.close();
     }
   } catch (err) {
-    console.error("Location lookup failed", err);
-    return NextResponse.json(
-      {
-        error:
-          "Place directory unavailable. Check the local index and database.",
-      },
-      { status: 503 },
-    );
+    console.warn("SQLite place directory unavailable, falling back to PostgreSQL geo tables:", err);
+    try {
+      const [geoCountries, geoStates, geoDistricts, fallbackStories] = await Promise.all([
+        prisma.geoCountry.findMany({
+          orderBy: { name: "asc" },
+          select: { iso2: true, name: true },
+        }),
+        country.toUpperCase() === "IN"
+          ? prisma.geoState.findMany({
+              orderBy: { name: "asc" },
+              select: { id: true, name: true },
+            })
+          : Promise.resolve([]),
+        country.toUpperCase() === "IN" && state
+          ? prisma.geoDistrict.findMany({
+              where: {
+                OR: [{ stateId: state }, { state: { name: state } }],
+              },
+              orderBy: { name: "asc" },
+              select: { id: true, name: true },
+            })
+          : Promise.resolve([]),
+        prisma.article.findMany({
+          where: {
+            isDeleted: false,
+            status: { not: "ARCHIVED" },
+            ...(country ? { countryCode: country.toUpperCase() } : {}),
+            ...(state ? { stateName: state } : {}),
+            ...(district ? { districtName: district } : {}),
+            ...(q ? { title: { contains: q, mode: "insensitive" } } : {}),
+          },
+          take: 12,
+          orderBy: { publicationDate: "desc" },
+          select: { id: true, title: true, status: true },
+        }),
+      ]);
+
+      return NextResponse.json(
+        {
+          countries: geoCountries.map((c) => ({ code: c.iso2, name: c.name })),
+          states: geoStates.map((s) => ({ code: s.id, name: s.name })),
+          districts: geoDistricts.map((d) => ({ code: d.id, name: d.name })),
+          places: [],
+          total: 0,
+          limit,
+          stories: fallbackStories,
+        },
+        { headers: { "Cache-Control": "private, no-store" } },
+      );
+    } catch (pgErr) {
+      console.error("PostgreSQL geo fallback failed", pgErr);
+      return NextResponse.json(
+        { error: "Place directory unavailable." },
+        { status: 503 },
+      );
+    }
   }
 }
